@@ -1,16 +1,16 @@
 import { useRouter } from 'expo-router';
 import { Sparkles } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 import ParallaxScrollView from '@/components/parallax-scroll-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import Card from '@/components/ui/Card'; // Import our new Card
 import { Colors } from '@/constants/Colors';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { supabase } from '@/lib/supabase';
 
-// Mock data for now - we will replace this with Supabase fetch soon!
 const CATEGORIES = ['All', 'Paintings', 'Sculptures', 'Historical', 'Digital'];
 
 export default function HomeScreen() {
@@ -20,27 +20,34 @@ export default function HomeScreen() {
   
   const [loading, setLoading] = useState(true);
   const [nickname, setNickname] = useState('Guest');
+  const [artworks, setArtworks] = useState<any[]>([]);
+  const [activeCategory, setActiveCategory] = useState('All');
 
   useEffect(() => {
     fetchProfile();
-  }, []);
+    fetchArtworks();
+  }, [activeCategory]);
 
   async function fetchProfile() {
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { data } = await supabase
-          .from('profiles')
-          .select('nickname')
-          .eq('id', user.id)
-          .single();
-        if (data) setNickname(data.nickname);
-      }
-    } catch (e) {
-      console.log(e);
-    } finally {
-      setLoading(false);
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      const { data } = await supabase.from('profiles').select('nickname').eq('id', user.id).single();
+      if (data) setNickname(data.nickname);
     }
+  }
+
+  async function fetchArtworks() {
+    setLoading(true);
+    let query = supabase.from('artworks').select('*').order('created_at', { ascending: false });
+    
+    if (activeCategory !== 'All') {
+      query = query.eq('category', activeCategory);
+    }
+
+    const { data, error } = await query;
+    if (error) console.log("Fetch Error:", error.message);
+    else setArtworks(data || []);
+    setLoading(false);
   }
 
   return (
@@ -53,33 +60,45 @@ export default function HomeScreen() {
         </View>
       }>
       
-      {/* Greeting Section */}
       <ThemedView style={styles.titleContainer}>
         <View>
           <ThemedText type="subtitle">Hello, {nickname} 👋</ThemedText>
-          <ThemedText style={{ color: theme.textSecondary }}>Explore the TanawKaya collection.</ThemedText>
+          <ThemedText style={{ color: '#666' }}>Explore the TanawKaya collection.</ThemedText>
         </View>
       </ThemedView>
 
-      {/* Category Filter Bar */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryBar}>
         {CATEGORIES.map((cat) => (
-          <TouchableOpacity key={cat} style={[styles.categoryChip, cat === 'All' && { backgroundColor: theme.tint }]}>
-            <ThemedText style={[styles.categoryText, cat === 'All' && { color: '#FFF' }]}>{cat}</ThemedText>
+          <TouchableOpacity 
+            key={cat} 
+            onPress={() => setActiveCategory(cat)}
+            style={[styles.categoryChip, activeCategory === cat && { backgroundColor: '#5D3FD3' }]}
+          >
+            <ThemedText style={[styles.categoryText, activeCategory === cat && { color: '#FFF' }]}>{cat}</ThemedText>
           </TouchableOpacity>
         ))}
       </ScrollView>
 
-      {/* Main Content Area */}
       <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Recently Added</ThemedText>
+        <ThemedText type="subtitle" style={{ marginBottom: 10 }}>Recently Added</ThemedText>
         
         {loading ? (
-          <ActivityIndicator color={theme.tint} style={{ marginTop: 20 }} />
+          <ActivityIndicator color="#5D3FD3" style={{ marginTop: 20 }} />
+        ) : artworks.length > 0 ? (
+          artworks.map((item) => (
+            <Card
+              key={item.id}
+              title={item.title}
+              artist={item.artist}
+              imageUrl={item.image_url}
+              category={item.category}
+              onPress={() => router.push(`/artwork/${item.id}`)}
+            />
+          ))
         ) : (
           <View style={styles.placeholderCard}>
              <ThemedText style={{ textAlign: 'center', opacity: 0.5 }}>
-               Your museum collection will appear here once you add artworks in the Admin panel!
+               No artworks found in this category.
              </ThemedText>
           </View>
         )}
@@ -89,48 +108,14 @@ export default function HomeScreen() {
   );
 }
 
-// We need to import ScrollView for the categories
-import { ScrollView } from 'react-native';
-
 const styles = StyleSheet.create({
-  headerContent: {
-    height: 250,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#5D3FD3',
-  },
+  headerContent: { height: 250, justifyContent: 'center', alignItems: 'center', backgroundColor: '#5D3FD3' },
   headerIcon: { marginBottom: 10, opacity: 0.8 },
   headerTitle: { fontSize: 32, fontWeight: '900', color: 'white' },
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 20,
-    gap: 8,
-  },
-  categoryBar: {
-    marginBottom: 20,
-    flexDirection: 'row',
-  },
-  categoryChip: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 20,
-    backgroundColor: '#E5E7EB',
-    marginRight: 10,
-  },
+  titleContainer: { paddingVertical: 20 },
+  categoryBar: { marginBottom: 20 },
+  categoryChip: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20, backgroundColor: '#E5E7EB', marginRight: 10 },
   categoryText: { fontWeight: '600', fontSize: 13, color: '#666' },
-  stepContainer: {
-    gap: 15,
-    marginBottom: 20,
-  },
-  placeholderCard: {
-    height: 150,
-    borderRadius: 20,
-    borderWidth: 2,
-    borderColor: '#EEE',
-    borderStyle: 'dashed',
-    justifyContent: 'center',
-    padding: 20,
-    marginTop: 10
-  }
+  stepContainer: { paddingBottom: 40 },
+  placeholderCard: { height: 150, borderRadius: 20, borderWidth: 2, borderColor: '#EEE', borderStyle: 'dashed', justifyContent: 'center', padding: 20, marginTop: 10 }
 });
