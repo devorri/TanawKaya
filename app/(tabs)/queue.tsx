@@ -10,7 +10,7 @@ export default function ToViewQueue() {
   const colorScheme = useColorScheme() ?? 'light';
   const theme = Colors[colorScheme];
 
-  // Mock data for the "To View" itinerary
+  // Mock data - in a real app, this would come from SQLite or a global State
   const [queue, setQueue] = useState([
     { id: '1', title: 'Spoliarium', artist: 'Juan Luna', thumbnail: 'https://api.dicebear.com/7.x/shapes/svg?seed=Art1', type: 'Painting' },
     { id: '2', title: 'The Making of the Philippine Flag', artist: 'Fernando Amorsolo', thumbnail: 'https://api.dicebear.com/7.x/shapes/svg?seed=Art2', type: 'Painting' },
@@ -24,7 +24,8 @@ export default function ToViewQueue() {
   const renderItem = ({ item }: { item: any }) => (
     <TouchableOpacity 
       style={[styles.queueCard, { backgroundColor: theme.card }]}
-      onPress={() => router.push(`/(tabs)/index`)} // Will point to Explore Details later
+      // FIX: Use the actual artwork route instead of the tab group name
+      onPress={() => router.push(`/artwork/${item.id}`)} 
     >
       <GripVertical size={20} color="#CCC" style={styles.dragHandle} />
       
@@ -39,7 +40,7 @@ export default function ToViewQueue() {
       </View>
 
       <TouchableOpacity onPress={() => removeFromQueue(item.id)} style={styles.removeBtn}>
-        <Trash2 size={18} color={Colors.light.error} />
+        <Trash2 size={18} color="#FF3B30" />
       </TouchableOpacity>
     </TouchableOpacity>
   );
@@ -63,11 +64,23 @@ export default function ToViewQueue() {
           <BookOpen size={60} color="#CCC" />
           <Text style={styles.emptyText}>Your queue is empty</Text>
           <Text style={styles.emptySub}>Browse the gallery and add artworks you want to visit later.</Text>
+          
+          {/* FIX: Navigate back to home/gallery */}
+          <TouchableOpacity 
+            style={[styles.startBtn, { position: 'relative', marginTop: 20, width: 200 }]} 
+            onPress={() => router.push('/')}
+          >
+            <Text style={styles.startBtnText}>Browse Art</Text>
+          </TouchableOpacity>
         </View>
       )}
 
       {queue.length > 0 && (
-        <TouchableOpacity style={styles.startBtn} activeOpacity={0.8}>
+        <TouchableOpacity 
+          style={styles.startBtn} 
+          activeOpacity={0.8}
+          onPress={() => router.push(`/artwork/${queue[0].id}`)} // Start with first item
+        >
           <Play size={20} color="white" fill="white" />
           <Text style={styles.startBtnText}>Start Guided Tour</Text>
         </TouchableOpacity>
@@ -81,7 +94,7 @@ const styles = StyleSheet.create({
   header: { padding: 25, paddingTop: 60 },
   headerTitle: { fontSize: 28, fontWeight: '800' },
   headerSub: { fontSize: 16, color: '#666', marginTop: 4 },
-  listContainer: { paddingHorizontal: 20, paddingBottom: 100 },
+  listContainer: { paddingHorizontal: 20, paddingBottom: 120 },
   queueCard: {
     flexDirection: 'row',
     alignItems: 'center',

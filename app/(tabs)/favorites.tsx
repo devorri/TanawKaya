@@ -24,7 +24,6 @@ export default function FavoritesScreen() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      // This assumes you have a 'favorites' join table in Supabase
       const { data, error } = await supabase
         .from('favorites')
         .select(`
@@ -40,8 +39,7 @@ export default function FavoritesScreen() {
         .eq('user_id', user.id);
 
       if (data) {
-        // Flatten the data because of the join
-        const flattened = data.map((f: any) => f.artworks);
+        const flattened = data.map((f: any) => f.artworks).filter(Boolean);
         setFavorites(flattened);
       }
     } catch (error) {
@@ -54,7 +52,8 @@ export default function FavoritesScreen() {
   const renderItem = ({ item }: { item: any }) => (
     <TouchableOpacity 
       style={[styles.artCard, { backgroundColor: theme.card }]}
-      onPress={() => router.push(`/(tabs)/index`)} // Redirect to explore/details later
+      // FIX 1: Point to the dynamic artwork detail route
+      onPress={() => router.push(`/artwork/${item.id}`)} 
     >
       <Image source={{ uri: item.image_url }} style={styles.artImage} />
       <View style={styles.artInfo}>
@@ -100,7 +99,8 @@ export default function FavoritesScreen() {
           </Text>
           <TouchableOpacity 
             style={[styles.exploreBtn, { backgroundColor: theme.tint }]}
-            onPress={() => router.push('/(tabs)/')}
+            // FIX 2: Point to "/" instead of "/(tabs)/"
+            onPress={() => router.push('/')}
           >
             <Search color="white" size={20} />
             <Text style={styles.exploreBtnText}>Explore Gallery</Text>
@@ -111,6 +111,7 @@ export default function FavoritesScreen() {
   );
 }
 
+// ... styles remain the same ...
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { padding: 25, paddingTop: 60 },
@@ -128,6 +129,7 @@ const styles = StyleSheet.create({
     shadowColor: '#000',
     shadowOpacity: 0.1,
     shadowRadius: 10,
+    backgroundColor: 'white'
   },
   artImage: { width: 80, height: 80, borderRadius: 18 },
   artInfo: { flex: 1, marginLeft: 15 },
