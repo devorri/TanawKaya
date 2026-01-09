@@ -1,174 +1,190 @@
-import { Colors } from '@/constants/Colors';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { COLORS } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { useRouter } from 'expo-router';
 import {
-    ChevronLeft,
-    Plus, QrCode, Trash2
+  Activity,
+  ChevronRight,
+  Database,
+  Image as ImageIcon,
+  Plus,
+  QrCode,
+  Users
 } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
-import {
-    ActivityIndicator,
-    FlatList,
-    Image,
-    RefreshControl,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View
-} from 'react-native';
+import { SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 export default function AdminDashboard() {
   const router = useRouter();
-  const colorScheme = useColorScheme() ?? 'light';
-  const theme = Colors[colorScheme];
-
-  const [artworks, setArtworks] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [stats, setStats] = useState({ artworks: 0, users: 0 });
 
   useEffect(() => {
-    fetchArtworks();
+    fetchStats();
   }, []);
 
-  const fetchArtworks = async () => {
-    setLoading(true);
-    const { data, error } = await supabase
-      .from('artworks')
-      .select('*')
-      .order('created_at', { ascending: false });
+  async function fetchStats() {
+    const { count: artCount } = await supabase.from('artworks').select('*', { count: 'exact', head: true });
+    const { count: userCount } = await supabase.from('profiles').select('*', { count: 'exact', head: true });
+    setStats({ artworks: artCount || 0, users: userCount || 0 });
+  }
 
-    if (error) console.error(error);
-    else setArtworks(data || []);
-    setLoading(false);
-  };
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await fetchArtworks();
-    setRefreshing(false);
-  };
-
-  const deleteArtwork = async (id: string) => {
-    const { error } = await supabase.from('artworks').delete().eq('id', id);
-    if (error) alert(error.message);
-    else fetchArtworks();
-  };
-
-  const renderArtwork = ({ item }: { item: any }) => (
-    <View style={[styles.card, { backgroundColor: theme.card }]}>
-      <Image source={{ uri: item.image_url }} style={styles.artThumb} />
-      
-      <View style={styles.cardContent}>
-        <Text style={[styles.artTitle, { color: theme.text }]} numberOfLines={1}>
-          {item.title}
-        </Text>
-        <Text style={styles.artArtist}>{item.artist}</Text>
-        
-        <View style={styles.qrBadge}>
-          <QrCode size={14} color={theme.tint} />
-          <Text style={[styles.qrText, { color: theme.tint }]}>QR Ready</Text>
-        </View>
+  const AdminCard = ({ title, value, icon: Icon, onPress, color }: any) => (
+    <TouchableOpacity style={styles.card} onPress={onPress}>
+      <View style={[styles.iconContainer, { backgroundColor: color + '15' }]}>
+        <Icon color={color} size={24} />
       </View>
-
-      <View style={styles.actions}>
-        <TouchableOpacity 
-          style={styles.qrBtn} 
-          onPress={() => alert(`Showing QR for: ${item.title}`)} // You can navigate to a full QR view
-        >
-          <Image source={{ uri: item.qr_code_url }} style={styles.miniQr} />
-        </TouchableOpacity>
-        
-        <TouchableOpacity onPress={() => deleteArtwork(item.id)}>
-          <Trash2 size={20} color="#FF3B30" />
-        </TouchableOpacity>
+      <View style={styles.cardText}>
+        <Text style={styles.cardValue}>{value}</Text>
+        <Text style={styles.cardTitle}>{title}</Text>
       </View>
-    </View>
+      <ChevronRight color="#CBD5E1" size={18} />
+    </TouchableOpacity>
   );
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <ChevronLeft color={theme.text} size={28} />
-        </TouchableOpacity>
-        <View>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>Admin Panel</Text>
-          <Text style={styles.headerSub}>{artworks.length} Total Artworks</Text>
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#FFF' }}>
+      <ScrollView contentContainerStyle={styles.container}>
+        
+        {/* --- STATS SECTION --- */}
+        <View style={styles.statsGrid}>
+          <View style={styles.statBox}>
+            <Text style={styles.statNumber}>{stats.artworks}</Text>
+            <Text style={styles.statLabel}>Total Artworks</Text>
+          </View>
+          <View style={[styles.statBox, { borderLeftWidth: 1, borderColor: '#F1F5F9' }]}>
+            <Text style={styles.statNumber}>{stats.users}</Text>
+            <Text style={styles.statLabel}>Visitors</Text>
+          </View>
         </View>
-      </View>
 
-      {/* Content */}
-      {loading && !refreshing ? (
-        <ActivityIndicator size="large" color={theme.tint} style={{ marginTop: 50 }} />
-      ) : (
-        <FlatList
-          data={artworks}
-          keyExtractor={(item) => item.id}
-          renderItem={renderArtwork}
-          contentContainerStyle={styles.list}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.tint} />
-          }
-          ListEmptyComponent={
-            <View style={styles.empty}>
-              <Text style={{ color: '#999' }}>No artworks created yet.</Text>
-            </View>
-          }
-        />
-      )}
+        {/* --- QUICK ACTIONS --- */}
+        <Text style={styles.sectionTitle}>Management</Text>
+        
+        <TouchableOpacity 
+          style={styles.mainAction} 
+          onPress={() => router.push('/admin/create-art')}
+        >
+          <View style={styles.plusCircle}>
+            <Plus color={COLORS.primary.navy} size={28} strokeWidth={3} />
+          </View>
+          <View>
+            <Text style={styles.mainActionTitle}>Add New Artwork</Text>
+            <Text style={styles.mainActionSub}>Upload photos & curatorial notes</Text>
+          </View>
+        </TouchableOpacity>
 
-      {/* Floating Add Button */}
-      <TouchableOpacity 
-        style={[styles.fab, { backgroundColor: theme.tint }]}
-        onPress={() => router.push('/admin/create-art')}
-      >
-        <Plus color="white" size={30} />
-      </TouchableOpacity>
-    </View>
+        <View style={styles.menuGrid}>
+          <AdminCard 
+            title="Edit Gallery" 
+            value="Collection" 
+            icon={ImageIcon} 
+            color="#6366F1"
+            onPress={() => {}} 
+          />
+          <AdminCard 
+            title="User Roles" 
+            value="Access" 
+            icon={Users} 
+            color="#F59E0B"
+            onPress={() => {}} 
+          />
+          <AdminCard 
+            title="Analytics" 
+            value="Insights" 
+            icon={Activity} 
+            color="#10B981"
+            onPress={() => {}} 
+          />
+          <AdminCard 
+            title="Generate QR" 
+            value="Codes" 
+            icon={QrCode} 
+            color={COLORS.primary.navy}
+            onPress={() => {}} 
+          />
+        </View>
+
+        <View style={styles.footerInfo}>
+          <Database size={16} color="#94A3B8" />
+          <Text style={styles.footerText}>Connected to Tanaw.Kaya Production Database</Text>
+        </View>
+
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: { padding: 25, paddingTop: 60, flexDirection: 'row', alignItems: 'center', gap: 15 },
-  headerTitle: { fontSize: 24, fontWeight: '800' },
-  headerSub: { fontSize: 14, color: '#888' },
-  list: { padding: 20, paddingBottom: 100 },
+  container: { padding: 20 },
+  statsGrid: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.primary.navy,
+    borderRadius: 24,
+    paddingVertical: 25,
+    marginBottom: 30,
+  },
+  statBox: { flex: 1, alignItems: 'center' },
+  statNumber: { fontSize: 24, fontWeight: '900', color: COLORS.primary.yellow },
+  statLabel: { fontSize: 12, color: 'rgba(255,255,255,0.6)', fontWeight: '700', textTransform: 'uppercase', marginTop: 4 },
+  
+  sectionTitle: { 
+    fontSize: 14, 
+    fontWeight: '900', 
+    color: '#94A3B8', 
+    textTransform: 'uppercase', 
+    letterSpacing: 1.5,
+    marginBottom: 15,
+    marginLeft: 5
+  },
+  mainAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.primary.yellow + '15',
+    padding: 20,
+    borderRadius: 24,
+    borderWidth: 2,
+    borderColor: COLORS.primary.yellow,
+    marginBottom: 20,
+    gap: 15
+  },
+  plusCircle: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: COLORS.primary.yellow,
+    justifyContent: 'center',
+    alignItems: 'center'
+  },
+  mainActionTitle: { fontSize: 18, fontWeight: '800', color: COLORS.primary.navy },
+  mainActionSub: { fontSize: 13, color: COLORS.primary.navy, opacity: 0.7 },
+
+  menuGrid: { gap: 12 },
   card: {
     flexDirection: 'row',
-    borderRadius: 20,
-    padding: 12,
-    marginBottom: 15,
     alignItems: 'center',
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 5,
+    backgroundColor: '#FFFFFF',
+    padding: 16,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
   },
-  artThumb: { width: 60, height: 60, borderRadius: 12, backgroundColor: '#EEE' },
-  cardContent: { flex: 1, marginLeft: 15 },
-  artTitle: { fontSize: 16, fontWeight: '700' },
-  artArtist: { fontSize: 13, color: '#888', marginTop: 2 },
-  qrBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 5 },
-  qrText: { fontSize: 11, fontWeight: 'bold' },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 15 },
-  miniQr: { width: 40, height: 40, borderRadius: 5 },
-  qrBtn: { padding: 4, borderRadius: 8, backgroundColor: '#F0EFFF' },
-  fab: {
-    position: 'absolute',
-    bottom: 30,
-    right: 30,
-    width: 65,
-    height: 65,
-    borderRadius: 32.5,
+  iconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
-    elevation: 8,
-    shadowColor: '#5D3FD3',
-    shadowOpacity: 0.4,
-    shadowRadius: 10,
+    marginRight: 15
   },
-  empty: { alignItems: 'center', marginTop: 50 },
+  cardText: { flex: 1 },
+  cardValue: { fontSize: 13, fontWeight: '800', color: '#94A3B8', textTransform: 'uppercase' },
+  cardTitle: { fontSize: 16, fontWeight: '700', color: COLORS.primary.navy },
+  
+  footerInfo: { 
+    flexDirection: 'row', 
+    justifyContent: 'center', 
+    alignItems: 'center', 
+    marginTop: 40, 
+    gap: 8 
+  },
+  footerText: { fontSize: 12, color: '#94A3B8', fontWeight: '600' }
 });

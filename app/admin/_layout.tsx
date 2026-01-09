@@ -1,65 +1,61 @@
 import { COLORS } from '@/constants/Colors';
-import { Stack, useRouter } from 'expo-router';
-import { ChevronLeft, LayoutDashboard } from 'lucide-react-native';
-import { TouchableOpacity, View } from 'react-native';
+import { Tabs } from 'expo-router';
+import { LayoutDashboard, PlusSquare, QrCode, UserCircle } from 'lucide-react-native';
+import React from 'react';
 
-export default function AdminLayout() {
-  const router = useRouter();
-
+export default function AdminTabLayout() {
   return (
-    <Stack
+    <Tabs
       screenOptions={{
-        // Pure White Clean Header
-        headerStyle: {
-          backgroundColor: '#FFFFFF',
+        tabBarActiveTintColor: COLORS.primary.navy,
+        tabBarInactiveTintColor: '#94A3B8',
+        tabBarStyle: {
+          height: 70,
+          paddingBottom: 12,
+          paddingTop: 8,
+          borderTopWidth: 0,
+          elevation: 10,
+          shadowColor: '#000',
+          shadowOpacity: 0.1,
+          shadowRadius: 10,
         },
-        headerShadowVisible: false, // Removes the ugly grey line
-        headerTintColor: COLORS.primary.navy,
-        headerTitleStyle: {
-          fontWeight: '800',
-          fontSize: 18,
-        },
-        headerLeft: () => (
-          <TouchableOpacity 
-            onPress={() => router.back()} 
-            style={{ marginLeft: 5, padding: 8, backgroundColor: '#F8FAFC', borderRadius: 12 }}
-          >
-            <ChevronLeft color={COLORS.primary.navy} size={22} />
-          </TouchableOpacity>
-        ),
-      }}>
-      
-      {/* 1. Dashboard - The "Home Base" for Admins */}
-      <Stack.Screen 
-        name="dashboard" 
-        options={{ 
+        headerStyle: { backgroundColor: '#FFF' },
+        headerShadowVisible: false,
+        headerTitleStyle: { fontWeight: '900', color: COLORS.primary.navy },
+      }}
+    >
+      <Tabs.Screen
+        name="dashboard"
+        options={{
           title: 'Management',
-          // Custom header center to include our icon style
-          headerTitle: () => (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-               <LayoutDashboard size={18} color={COLORS.primary.navy} />
-               <View style={{ height: 4, width: 4, borderRadius: 2, backgroundColor: COLORS.primary.yellow }} />
-            </View>
-          ),
-          headerLeft: () => (
-            <TouchableOpacity 
-              onPress={() => router.replace('/(tabs)/profile')} 
-              style={{ marginLeft: 5, padding: 8, backgroundColor: '#F8FAFC', borderRadius: 12 }}
-            >
-              <ChevronLeft color={COLORS.primary.navy} size={22} />
-            </TouchableOpacity>
-          ),
-        }} 
+          tabBarLabel: 'Home',
+          tabBarIcon: ({ color }) => <LayoutDashboard size={24} color={color} />,
+        }}
       />
-
-      {/* 2. Create Art - The Form */}
-      <Stack.Screen 
-        name="create-art" 
-        options={{ 
-          title: 'Curate New Piece',
-          presentation: 'card', 
-        }} 
+      <Tabs.Screen
+        name="create-art"
+        options={{
+          title: 'Curate Art',
+          tabBarLabel: 'Add New',
+          tabBarIcon: ({ color }) => <PlusSquare size={24} color={color} />,
+        }}
       />
-    </Stack>
+      <Tabs.Screen
+        name="qr-manager"
+        options={{
+          title: 'Printable QRs',
+          tabBarLabel: 'QR Codes',
+          tabBarIcon: ({ color }) => <QrCode size={24} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Admin Profile',
+          tabBarLabel: 'Profile',
+          tabBarIcon: ({ color }) => <UserCircle size={24} color={color} />,
+        }}
+      />
+    </Tabs>
   );
 }
