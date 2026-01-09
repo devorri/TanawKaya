@@ -6,7 +6,7 @@ import 'react-native-reanimated';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export const unstable_settings = {
-  anchor: '(tabs)',
+  initialRouteName: 'login', 
 };
 
 export default function RootLayout() {
@@ -14,9 +14,26 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
+      <Stack screenOptions={{ headerShown: false }}>
+        {/* Auth Group */}
+        <Stack.Screen name="login" />
+        <Stack.Screen name="register" />
+
+        {/* Main Tab Interface */}
+        <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+
+        {/* Dynamic Artwork Route (Focus Mode) */}
+        <Stack.Screen 
+          name="artwork/[id]" 
+          options={{ 
+            presentation: 'card', 
+            animation: 'slide_from_right',
+            headerShown: false 
+          }} 
+        />
+
+        {/* Admin Section */}
+        <Stack.Screen name="admin" options={{ headerShown: false }} />
       </Stack>
       <StatusBar style="auto" />
     </ThemeProvider>
