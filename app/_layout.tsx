@@ -1,41 +1,79 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
+import { COLORS } from '@/constants/Colors';
+import { supabase } from '@/lib/supabase';
+import { Session } from '@supabase/supabase-js';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import 'react-native-reanimated';
-
-import { useColorScheme } from '@/hooks/use-color-scheme';
-
-export const unstable_settings = {
-  initialRouteName: 'login', 
-};
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  const [session, setSession] = useState<Session | null>(null);
+  const [initialized, setInitialized] = useState(false);
+  const segments = useSegments();
+  const router = useRouter();
+
+  useEffect(() => {
+    // 1. Initial Session Check
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setInitialized(true);
+    });
+
+    // 2. Listen for Login/Logout
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+    });
+
+    return () => {
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!initialized) return;
+
+    const inTabsGroup = segments[0] === '(tabs)';
+    const isAuthPage = segments[0] === 'login' || segments[0] === 'register';
+
+    // AUTH REDIRECT LOGIC
+    if (!session && !isAuthPage) {
+      // If not logged in and not on login/reg, force login
+      router.replace('/login');
+    } else if (session && isAuthPage) {
+      // If logged in and on login/reg, send to home
+      router.replace('/(tabs)');
+    }
+  }, [session, initialized, segments]);
+
+  if (!initialized) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFF' }}>
+        <ActivityIndicator size="large" color={COLORS.primary.navy} />
+      </View>
+    );
+  }
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <>
       <Stack screenOptions={{ headerShown: false }}>
-        {/* Auth Group */}
+        {/* These names MUST match your file names exactly */}
         <Stack.Screen name="login" />
         <Stack.Screen name="register" />
-
-        {/* Main Tab Interface */}
         <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
-
-        {/* Dynamic Artwork Route (Focus Mode) */}
+        
+        {/* Dynamic route for artwork */}
         <Stack.Screen 
           name="artwork/[id]" 
           options={{ 
             presentation: 'card', 
-            animation: 'slide_from_right',
-            headerShown: false 
+            animation: 'slide_from_right' 
           }} 
         />
 
-        {/* Admin Section */}
-        <Stack.Screen name="admin" options={{ headerShown: false }} />
+        {/* This clears the 'admin' extraneous warning */}
+        <Stack.Screen name="admin" />
       </Stack>
-      <StatusBar style="auto" />
-    </ThemeProvider>
+      <StatusBar style="dark" />
+    </>
   );
 }

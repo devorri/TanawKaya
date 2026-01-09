@@ -2,10 +2,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import 'react-native-url-polyfill/auto';
 
-// ⚠️ REPLACE THESE with your actual values from Supabase Dash:
-// Settings -> API -> Project URL & Anon Key
-const supabaseUrl = 'YOUR_SUPABASE_URL';
-const supabaseAnonKey = 'YOUR_SUPABASE_ANON_KEY';
+// This pulls the values from your .env file automatically
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
+const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
+
+// Debugging: This will help us confirm the values are loading in the console
+if (!supabaseUrl.startsWith('https')) {
+  console.error("Supabase URL is missing or invalid! Check your .env file.");
+}
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
@@ -18,7 +22,6 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 
 /**
  * HELPER: Get Public URL for images
- * Usage: getPublicUrl('avatars', 'my_pic.jpg')
  */
 export const getPublicUrl = (bucket: string, path: string) => {
   const { data } = supabase.storage.from(bucket).getPublicUrl(path);

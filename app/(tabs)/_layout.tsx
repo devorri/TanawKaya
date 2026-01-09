@@ -1,72 +1,76 @@
+import { COLORS } from '@/constants/Colors';
 import { Tabs } from 'expo-router';
-import React from 'react';
+import { Heart, Home, Layers, Scan, User } from 'lucide-react-native';
 import { Platform } from 'react-native';
 
-import { HapticTab } from '@/components/haptic-tab';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
-
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
         headerShown: false,
-        tabBarButton: HapticTab,
-        // Optional: Add a slight elevation/border like UpSkwela
-        tabBarStyle: Platform.select({
-          ios: { backgroundColor: 'white' },
-          default: { elevation: 8 },
-        }),
+        tabBarActiveTintColor: COLORS.primary.navy,
+        tabBarInactiveTintColor: '#9CA3AF',
+        tabBarShowLabel: true,
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '700',
+          marginBottom: 5,
+        },
+        tabBarStyle: {
+          backgroundColor: '#FFFFFF',
+          borderTopWidth: 1,
+          borderTopColor: '#F3F4F6',
+          height: Platform.OS === 'ios' ? 88 : 65,
+          paddingBottom: Platform.OS === 'ios' ? 30 : 10,
+          paddingTop: 10,
+          elevation: 0, // Removes shadow on Android
+          shadowOpacity: 0, // Removes shadow on iOS
+        },
       }}>
       
-      {/* 1. HOME / GALLERY */}
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Gallery',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="photo.on.rectangle.angled" color={color} />,
+          title: 'Home',
+          tabBarIcon: ({ color }) => <Home size={24} color={color} />,
         }}
       />
 
-      {/* 2. QR SCANNER (The most important tool) */}
       <Tabs.Screen
         name="scanner"
         options={{
-          title: 'Scan QR',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="qrcode.viewfinder" color={color} />,
+          title: 'Scanner',
+          tabBarIcon: ({ color }) => <Scan size={24} color={color} />,
         }}
       />
 
-      {/* 3. FAVORITES (Offline Saved Art) */}
-      <Tabs.Screen
-        name="favorites"
-        options={{
-          title: 'Saved',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="heart.fill" color={color} />,
-        }}
-      />
-
-      {/* 4. QUEUE (Watch Later) */}
       <Tabs.Screen
         name="queue"
         options={{
           title: 'Queue',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="list.bullet.rectangle.portrait" color={color} />,
+          tabBarIcon: ({ color }) => <Layers size={24} color={color} />,
         }}
       />
 
-      {/* 5. PROFILE (Settings, Nickname, Avatar, Logout) */}
+      <Tabs.Screen
+        name="favorites"
+        options={{
+          title: 'Saved',
+          tabBarIcon: ({ color }) => <Heart size={24} color={color} />,
+        }}
+      />
+
       <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="person.crop.circle" color={color} />,
+          tabBarIcon: ({ color }) => <User size={24} color={color} />,
         }}
       />
+
+      {/* IMPORTANT: If 'admin' or 'favorites' etc. are showing warnings, 
+         ensure they are listed here if they are in the (tabs) folder.
+      */}
     </Tabs>
   );
 }

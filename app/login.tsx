@@ -1,45 +1,47 @@
-import { supabase } from '@/lib/supabase'; // Import our connection
+import { COLORS } from '@/constants/Colors';
+import { supabase } from '@/lib/supabase';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { ArrowRight, Lock, User } from 'lucide-react-native';
 import React, { useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
-    Image,
-    KeyboardAvoidingView, Platform,
+    KeyboardAvoidingView,
+    Platform,
+    StatusBar,
     StyleSheet,
-    Text, TextInput, TouchableOpacity,
+    Text,
+    TextInput,
+    TouchableOpacity,
     View
 } from 'react-native';
 
 export default function Login() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState(''); 
   const [password, setPassword] = useState('');
 
   const handleLogin = async () => {
-    if (!username || !password) {
-      Alert.alert("Missing Info", "Please enter both username and password.");
+    if (!email || !password) {
+      Alert.alert("Missing Info", "Please enter your email and password.");
       return;
     }
 
     setLoading(true);
     try {
-      // Map username to the internal email format used during registration
-      const email = `${username.trim().toLowerCase()}@tanawkaya.com`;
-
+      // Authenticating via Supabase Auth using the email provided at registration
       const { error } = await supabase.auth.signInWithPassword({
-        email: email,
+        email: email.trim().toLowerCase(),
         password: password,
       });
 
       if (error) throw error;
-
-      // Success! Go to main app
+      
+      // Navigate to the main application tabs
       router.replace('/(tabs)');
     } catch (error: any) {
-      Alert.alert("Login Failed", error.message);
+      Alert.alert("Access Denied", error.message);
     } finally {
       setLoading(false);
     }
@@ -50,35 +52,46 @@ export default function Login() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
       style={styles.container}
     >
+      <StatusBar barStyle="light-content" />
+      
+      {/* Visual Dot Grid Background */}
+      <View style={styles.dotGrid} />
+
       <View style={styles.inner}>
-        <View style={styles.logoContainer}>
-          <View style={styles.logoCircle}>
-             <Image 
-                source={{ uri: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Museum' }} 
-                style={styles.logoImage} 
-             />
+        {/* Header Section */}
+        <View style={styles.header}>
+          <View style={styles.logoBadge}>
+            <Text style={styles.logoEmoji}>🤟</Text>
           </View>
-          <Text style={styles.brandName}>TanawKaya</Text>
-          <Text style={styles.brandTagline}>Accessible Museum Experience</Text>
+          <Text style={styles.brandName}>
+            tanaw<Text style={{color: COLORS.primary.yellow}}>.kaya</Text>
+          </Text>
+          <Text style={styles.brandTagline}>MUSEUM FOR ALL</Text>
         </View>
 
+        {/* Login Form */}
         <View style={styles.form}>
+          <Text style={styles.inputLabel}>Email Address</Text>
           <View style={styles.inputWrapper}>
-            <User color="#666" size={20} style={styles.inputIcon} />
+            <Ionicons name="mail-outline" color={COLORS.primary.navy} size={20} style={styles.inputIcon} />
             <TextInput
-              placeholder="Username"
+              placeholder="Enter your email"
+              placeholderTextColor={COLORS.text.tertiary}
               style={styles.input}
-              value={username}
-              onChangeText={setUsername}
+              value={email}
+              onChangeText={setEmail}
               autoCapitalize="none"
+              keyboardType="email-address"
               editable={!loading}
             />
           </View>
 
+          <Text style={styles.inputLabel}>Password</Text>
           <View style={styles.inputWrapper}>
-            <Lock color="#666" size={20} style={styles.inputIcon} />
+            <Ionicons name="lock-closed-outline" color={COLORS.primary.navy} size={20} style={styles.inputIcon} />
             <TextInput
-              placeholder="Password"
+              placeholder="••••••••"
+              placeholderTextColor={COLORS.text.tertiary}
               style={styles.input}
               value={password}
               onChangeText={setPassword}
@@ -88,22 +101,19 @@ export default function Login() {
           </View>
 
           <TouchableOpacity 
-            style={[styles.loginButton, loading && { opacity: 0.7 }]} 
+            style={[styles.loginButton, loading && { opacity: 0.8 }]} 
             onPress={handleLogin}
             disabled={loading}
           >
             {loading ? (
-              <ActivityIndicator color="#FFF" />
+              <ActivityIndicator color={COLORS.primary.navy} />
             ) : (
-              <>
-                <Text style={styles.loginButtonText}>Sign In</Text>
-                <ArrowRight color="#FFF" size={20} />
-              </>
+              <Text style={styles.loginButtonText}>Sign In</Text>
             )}
           </TouchableOpacity>
 
           <View style={styles.footer}>
-            <Text style={styles.footerText}>Don't have an account? </Text>
+            <Text style={styles.footerText}>New to the museum? </Text>
             <TouchableOpacity onPress={() => router.push('/register')}>
               <Text style={styles.linkText}>Create Account</Text>
             </TouchableOpacity>
@@ -115,20 +125,112 @@ export default function Login() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8F9FE' },
-  inner: { flex: 1, justifyContent: 'center', paddingHorizontal: 30 },
-  logoContainer: { alignItems: 'center', marginBottom: 50 },
-  logoCircle: { width: 100, height: 100, borderRadius: 50, backgroundColor: '#FFF', justifyContent: 'center', alignItems: 'center', elevation: 4, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 10 },
-  logoImage: { width: 80, height: 80, borderRadius: 40 },
-  brandName: { fontSize: 28, fontWeight: '800', color: '#1A1A1A', marginTop: 15 },
-  brandTagline: { fontSize: 14, color: '#666', marginTop: 5 },
-  form: { width: '100%' },
-  inputWrapper: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF', borderRadius: 16, marginBottom: 15, paddingHorizontal: 15, height: 60, elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05 },
-  inputIcon: { marginRight: 10 },
-  input: { flex: 1, fontSize: 16, color: '#1A1A1A' },
-  loginButton: { backgroundColor: '#5D3FD3', height: 60, borderRadius: 16, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 10, gap: 10, elevation: 4 },
-  loginButtonText: { color: '#FFF', fontSize: 18, fontWeight: '700' },
-  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 25 },
-  footerText: { color: '#666', fontSize: 14 },
-  linkText: { color: '#5D3FD3', fontSize: 14, fontWeight: '700' },
+  container: { 
+    flex: 1, 
+    backgroundColor: COLORS.primary.navy 
+  },
+  dotGrid: {
+    ...StyleSheet.absoluteFillObject,
+    opacity: 0.05,
+  },
+  inner: { 
+    flex: 1, 
+    justifyContent: 'center', 
+    paddingHorizontal: 32 
+  },
+  header: { 
+    alignItems: 'center', 
+    marginBottom: 48 
+  },
+  logoBadge: { 
+    width: 90, 
+    height: 90, 
+    borderRadius: 28, 
+    backgroundColor: COLORS.primary.white, 
+    justifyContent: 'center', 
+    alignItems: 'center',
+    transform: [{ rotate: '-10deg' }],
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.3,
+    shadowRadius: 15,
+    elevation: 8,
+  },
+  logoEmoji: {
+    fontSize: 40,
+  },
+  brandName: { 
+    fontSize: 36, 
+    fontWeight: '900', 
+    color: COLORS.primary.white, 
+    marginTop: 24,
+    letterSpacing: -1.5
+  },
+  brandTagline: { 
+    fontSize: 12, 
+    color: COLORS.primary.yellow, 
+    marginTop: 6,
+    fontWeight: '800',
+    letterSpacing: 2,
+    textTransform: 'uppercase'
+  },
+  form: { 
+    width: '100%' 
+  },
+  inputLabel: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: 'rgba(255,255,255,0.6)',
+    marginBottom: 8,
+    textTransform: 'uppercase',
+    letterSpacing: 1
+  },
+  inputWrapper: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    backgroundColor: COLORS.primary.white, 
+    borderRadius: 18, 
+    marginBottom: 20, 
+    paddingHorizontal: 20, 
+    height: 64, 
+  },
+  inputIcon: { 
+    marginRight: 12 
+  },
+  input: { 
+    flex: 1, 
+    fontSize: 16, 
+    color: COLORS.primary.navy, 
+    fontWeight: '600'
+  },
+  loginButton: { 
+    backgroundColor: COLORS.primary.yellow, 
+    height: 64, 
+    borderRadius: 18, 
+    justifyContent: 'center', 
+    alignItems: 'center', 
+    marginTop: 10,
+    elevation: 5
+  },
+  loginButtonText: { 
+    color: COLORS.primary.navy, 
+    fontSize: 18, 
+    fontWeight: '900' 
+  },
+  footer: { 
+    flexDirection: 'row', 
+    justifyContent: 'center', 
+    marginTop: 32 
+  },
+  footerText: { 
+    color: 'rgba(255,255,255,0.5)', 
+    fontSize: 15,
+    fontWeight: '600'
+  },
+  linkText: { 
+    color: COLORS.primary.white, 
+    fontSize: 15, 
+    fontWeight: '800',
+    textDecorationLine: 'underline'
+  },
 });
