@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router';
-import { Heart, Search, Sparkles } from 'lucide-react-native';
+import { Heart, Search, Smartphone, Sparkles, Trash2 } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
+    Alert,
     FlatList,
     Image,
     Platform,
@@ -16,64 +17,77 @@ import {
 
 import { ThemedText } from '@/components/themed-text';
 import { COLORS } from '@/constants/Colors';
-import { supabase } from '@/lib/supabase';
+
+// UPDATED IMPORT PATH: Up two levels to root, then into lib
+import { getOfflineArt, removeArtOffline } from '../../lib/sqlite';
 
 export default function FavoritesScreen() {
   const router = useRouter();
   const [favorites, setFavorites] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Load local data when the screen is viewed
   useEffect(() => {
-    fetchFavorites();
+    loadLocalData();
   }, []);
 
-  async function fetchFavorites() {
+  const loadLocalData = () => {
     setLoading(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { data, error } = await supabase
-        .from('favorites')
-        .select(`
-          artwork_id,
-          artworks (
-            id,
-            title,
-            artist,
-            image_url,
-            category
-          )
-        `)
-        .eq('user_id', user.id);
-
-      if (data) {
-        const flattened = data.map((f: any) => f.artworks).filter(Boolean);
-        setFavorites(flattened);
-      }
+      const data = getOfflineArt();
+      setFavorites(data || []);
     } catch (error) {
-      console.error(error);
+      console.error("SQLite Load Error:", error);
     } finally {
       setLoading(false);
     }
-  }
+  };
+
+  const handleDelete = (id: string, title: string) => {
+    Alert.alert(
+      "Remove Offline Copy",
+      `This will delete the local images, audio, and sign language video for "${title}".`,
+      [
+        { text: "Cancel", style: "cancel" },
+        { 
+          text: "Remove", 
+          style: "destructive", 
+          onPress: () => {
+            removeArtOffline(id);
+            loadLocalData(); 
+          } 
+        }
+      ]
+    );
+  };
 
   const renderItem = ({ item }: { item: any }) => (
     <TouchableOpacity 
       style={styles.artCard}
       onPress={() => router.push(`/artwork/${item.id}`)} 
+      activeOpacity={0.7}
     >
       <Image source={{ uri: item.image_url }} style={styles.artImage} />
+      
       <View style={styles.artInfo}>
         <Text style={styles.artTitle} numberOfLines={1}>{item.title}</Text>
         <Text style={styles.artArtist}>{item.artist}</Text>
-        <View style={styles.categoryBadge}>
+        
+        <View style={styles.statusRow}>
+          <View style={styles.offlineBadge}>
+            <Smartphone size={10} color="#166534" />
+            <Text style={styles.offlineText}>Offline Ready</Text>
+          </View>
           <Text style={styles.categoryText}>{item.category}</Text>
         </View>
       </View>
-      <View style={styles.heartCircle}>
-        <Heart size={16} color={COLORS.primary.navy} fill={COLORS.primary.navy} />
-      </View>
+
+      <TouchableOpacity 
+        onPress={() => handleDelete(item.id, item.title)}
+        style={styles.deleteBtn}
+      >
+        <Trash2 size={18} color="#FF4444" />
+      </TouchableOpacity>
     </TouchableOpacity>
   );
 
@@ -81,23 +95,24 @@ export default function FavoritesScreen() {
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" />
       
-      {/* --- HEADER --- */}
       <View style={styles.header}>
         <View style={styles.headerTop}>
-          <Sparkles color={COLORS.primary.yellow} size={20} fill={COLORS.primary.yellow} />
+          <View style={styles.brandIcon}>
+            <Sparkles color={COLORS.primary.yellow} size={16} fill={COLORS.primary.yellow} />
+          </View>
           <ThemedText style={styles.headerTitle}>My Collection</ThemedText>
         </View>
-        <Text style={styles.headerSub}>Handpicked masterpieces you love.</Text>
+        <Text style={styles.headerSub}>Offline masterpieces for accessible viewing.</Text>
       </View>
 
       {loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={COLORS.primary.navy} />
+          <ActivityIndicator color={COLORS.primary.navy} />
         </View>
       ) : favorites.length > 0 ? (
         <FlatList
           data={favorites}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => item.id.toString()}
           renderItem={renderItem}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
@@ -109,10 +124,10 @@ export default function FavoritesScreen() {
           </View>
           <Text style={styles.emptyTitle}>Your gallery is empty</Text>
           <Text style={styles.emptySub}>
-            Tapping the heart on an artwork saves it here for quick viewing.
+            Save artworks to access audio guides and sign language videos even without internet.
           </Text>
           <TouchableOpacity 
-            style={styles.exploreBtn}
+            style={styles.exploreBtn} 
             onPress={() => router.push('/')}
           >
             <Search color={COLORS.primary.yellow} size={20} />
@@ -128,141 +143,36 @@ const styles = StyleSheet.create({
   safeArea: { 
     flex: 1, 
     backgroundColor: '#FFFFFF',
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
+    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 
   },
-  header: { 
-    paddingHorizontal: 20, 
-    paddingVertical: 15,
-    marginBottom: 10
-  },
-  headerTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8
-  },
-  headerTitle: { 
-    paddingHorizontal: 20,
-    paddingTop: 24, // Increased spacing to prevent text cutoff
-    paddingBottom: 25,
-    fontSize: 28, 
-    fontWeight: '900', 
-    color: COLORS.primary.navy,
-    letterSpacing: -0.5
-  },
-  headerSub: { 
-    fontSize: 15, 
-    color: '#71717A', 
-    marginTop: 4,
-    fontWeight: '500'
-  },
-  centered: { 
-    flex: 1, 
-    justifyContent: 'center', 
-    alignItems: 'center' 
-  },
-  list: { 
-    paddingHorizontal: 20, 
-    paddingBottom: 100 
-  },
+  header: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 15 },
+  headerTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  brandIcon: { backgroundColor: COLORS.primary.navy, padding: 6, borderRadius: 8 },
+  headerTitle: { fontSize: 26, fontWeight: '900', color: COLORS.primary.navy, letterSpacing: -0.5 },
+  headerSub: { fontSize: 14, color: '#71717A', marginTop: 6, fontWeight: '500' },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  list: { paddingHorizontal: 20, paddingBottom: 100 },
   artCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 12,
-    borderRadius: 20,
-    marginBottom: 16,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#F1F1F4',
-    // Professional subtle shadow
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.03,
-    shadowRadius: 8,
-    elevation: 2,
+    flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 22,
+    marginBottom: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#F1F1F4',
+    shadowColor: "#000", shadowOpacity: 0.03, shadowRadius: 10, elevation: 2,
   },
-  artImage: { 
-    width: 70, 
-    height: 70, 
-    borderRadius: 14,
-    backgroundColor: '#F3F4F6'
+  artImage: { width: 75, height: 75, borderRadius: 16, backgroundColor: '#F3F4F6' },
+  artInfo: { flex: 1, marginLeft: 15 },
+  artTitle: { fontSize: 17, fontWeight: '800', color: '#18181B' },
+  artArtist: { fontSize: 14, color: '#71717A', marginTop: 2, fontWeight: '500' },
+  statusRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 10 },
+  offlineBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F0FDF4',
+    paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, borderWidth: 0.5, borderColor: '#BBF7D0'
   },
-  artInfo: { 
-    flex: 1, 
-    marginLeft: 15 
-  },
-  artTitle: { 
-    fontSize: 17, 
-    fontWeight: '800', 
-    color: '#18181B' 
-  },
-  artArtist: { 
-    fontSize: 14, 
-    color: '#71717A', 
-    marginTop: 2,
-    fontWeight: '500'
-  },
-  categoryBadge: { 
-    alignSelf: 'flex-start', 
-    backgroundColor: '#F4F4F5', 
-    paddingHorizontal: 8, 
-    paddingVertical: 3, 
-    borderRadius: 6, 
-    marginTop: 6 
-  },
-  categoryText: { 
-    fontSize: 10, 
-    color: COLORS.primary.navy, 
-    fontWeight: '800', 
-    textTransform: 'uppercase' 
-  },
-  heartCircle: { 
-    width: 36, 
-    height: 36, 
-    borderRadius: 12, 
-    backgroundColor: '#F4F4F5', 
-    justifyContent: 'center', 
-    alignItems: 'center' 
-  },
-  emptyContainer: { 
-    flex: 1, 
-    justifyContent: 'center', 
-    alignItems: 'center', 
-    padding: 40 
-  },
-  emptyIconCircle: { 
-    width: 90, 
-    height: 90, 
-    borderRadius: 45, 
-    backgroundColor: '#F9FAFB', 
-    justifyContent: 'center', 
-    alignItems: 'center', 
-    marginBottom: 20 
-  },
-  emptyTitle: { 
-    fontSize: 20, 
-    fontWeight: '800', 
-    color: COLORS.primary.navy 
-  },
-  emptySub: { 
-    textAlign: 'center', 
-    color: '#71717A', 
-    marginTop: 8, 
-    lineHeight: 20, 
-    marginBottom: 30,
-    fontWeight: '500'
-  },
-  exploreBtn: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    gap: 10, 
-    paddingHorizontal: 24, 
-    height: 52, 
-    borderRadius: 14, 
-    backgroundColor: COLORS.primary.navy,
-  },
-  exploreBtnText: { 
-    color: 'white', 
-    fontSize: 15, 
-    fontWeight: '800' 
-  }
+  offlineText: { fontSize: 9, color: '#166534', fontWeight: '700', textTransform: 'uppercase' },
+  categoryText: { fontSize: 10, color: '#A1A1AA', fontWeight: '700', textTransform: 'uppercase' },
+  deleteBtn: { padding: 10, backgroundColor: '#FFF1F2', borderRadius: 12 },
+  emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40 },
+  emptyIconCircle: { width: 100, height: 100, borderRadius: 50, backgroundColor: '#F9FAFB', justifyContent: 'center', alignItems: 'center', marginBottom: 20 },
+  emptyTitle: { fontSize: 22, fontWeight: '900', color: COLORS.primary.navy },
+  emptySub: { textAlign: 'center', color: '#71717A', marginTop: 10, lineHeight: 22, marginBottom: 32 },
+  exploreBtn: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 28, height: 56, borderRadius: 18, backgroundColor: COLORS.primary.navy },
+  exploreBtnText: { color: 'white', fontSize: 16, fontWeight: '800' }
 });

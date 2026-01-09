@@ -25,12 +25,23 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [nickname, setNickname] = useState('Guest');
   const [artworks, setArtworks] = useState<any[]>([]);
+  const [filteredArtworks, setFilteredArtworks] = useState<any[]>([]);
   const [activeCategory, setActiveCategory] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     fetchProfile();
     fetchArtworks();
   }, [activeCategory]);
+
+  // Handle local searching
+  useEffect(() => {
+    const filtered = artworks.filter(art => 
+      art.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      art.artist.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+    setFilteredArtworks(filtered);
+  }, [searchQuery, artworks]);
 
   async function fetchProfile() {
     const { data: { user } } = await supabase.auth.getUser();
@@ -43,12 +54,18 @@ export default function HomeScreen() {
   async function fetchArtworks() {
     setLoading(true);
     let query = supabase.from('artworks').select('*').order('created_at', { ascending: false });
+    
     if (activeCategory !== 'All') {
       query = query.eq('category', activeCategory);
     }
+    
     const { data, error } = await query;
-    if (error) console.log("Fetch Error:", error.message);
-    else setArtworks(data || []);
+    if (error) {
+        console.log("Fetch Error:", error.message);
+    } else {
+        setArtworks(data || []);
+        setFilteredArtworks(data || []);
+    }
     setLoading(false);
   }
 
@@ -56,7 +73,7 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.mainContainer}>
       <StatusBar barStyle="dark-content" />
       
-      {/* --- 1. HEADER (Branding & Notification) --- */}
+      {/* --- 1. HEADER --- */}
       <View style={styles.topHeader}>
         <View style={styles.brandWrapper}>
           <View style={styles.brandIconBg}>
@@ -74,23 +91,24 @@ export default function HomeScreen() {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollPadding}>
         
-        {/* --- 2. GREETING (Fixed Spacing) --- */}
+        {/* --- 2. GREETING & SEARCH --- */}
         <View style={styles.welcomeBox}>
           <ThemedText style={styles.greetingTitle}>Mabuhay, {nickname}!</ThemedText>
           <ThemedText style={styles.greetingSub}>Discover the soul of Philippine art.</ThemedText>
           
-          {/* Modern Search Bar */}
           <View style={styles.searchBar}>
             <Search color={COLORS.primary.navy} size={18} style={styles.searchIcon} />
             <TextInput 
               placeholder="Search for art or artists..." 
               style={styles.searchInput}
               placeholderTextColor="#A0A0A0"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
             />
           </View>
         </View>
 
-        {/* --- 3. CATEGORIES (Underlined Style) --- */}
+        {/* --- 3. CATEGORIES --- */}
         <View style={styles.categoryOuter}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryInner}>
             {CATEGORIES.map((cat) => (
@@ -116,20 +134,23 @@ export default function HomeScreen() {
 
           {loading ? (
             <ActivityIndicator color={COLORS.primary.navy} style={{ marginTop: 40 }} />
-          ) : artworks.length > 0 ? (
-            artworks.map((item) => (
+          ) : filteredArtworks.length > 0 ? (
+            filteredArtworks.map((item) => (
               <Card
                 key={item.id}
                 title={item.title}
                 artist={item.artist}
-                imageUrl={item.image_url}
+                // FIX: Access first image in array, or fallback to singular column
+                imageUrl={item.image_urls?.[0] || item.image_url} 
                 category={item.category}
                 onPress={() => router.push(`/artwork/${item.id}`)}
               />
             ))
           ) : (
             <View style={styles.emptyCard}>
-              <ThemedText style={styles.emptyText}>No artworks found in {activeCategory}.</ThemedText>
+              <ThemedText style={styles.emptyText}>
+                {searchQuery ? `No results for "${searchQuery}"` : `No artworks found in ${activeCategory}.`}
+              </ThemedText>
             </View>
           )}
         </View>
@@ -142,7 +163,6 @@ const styles = StyleSheet.create({
   mainContainer: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    // Ensures padding for notches on iOS and Android
     paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
   },
   topHeader: {
@@ -179,9 +199,9 @@ const styles = StyleSheet.create({
   scrollPadding: {
     paddingBottom: 40,
   },
- welcomeBox: {
+  welcomeBox: {
     paddingHorizontal: 20,
-    paddingTop: 24, // Increased spacing to prevent text cutoff
+    paddingTop: 24,
     paddingBottom: 25,
   },
   greetingTitle: {
@@ -264,5 +284,6 @@ const styles = StyleSheet.create({
   emptyText: {
     color: '#999',
     fontWeight: '600',
+    textAlign: 'center'
   }
 });
