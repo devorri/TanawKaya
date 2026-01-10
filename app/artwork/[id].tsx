@@ -27,7 +27,7 @@ import { getOfflineArt, isArtSaved, removeArtOffline } from '../../lib/sqlite';
 const { width } = Dimensions.get('window');
 
 export default function ArtworkDetail() {
-    const { id } = useLocalSearchParams();
+    const { id } = useLocalSearchParams(); 
     const router = useRouter();
     
     const [artwork, setArtwork] = useState<any>(null);
@@ -35,10 +35,9 @@ export default function ArtworkDetail() {
     const [sound, setSound] = useState<Audio.Sound | null>(null);
     const [isPlaying, setIsPlaying] = useState(false);
     
-    // Feature States
     const [isSaved, setIsSaved] = useState(false);
     const [isInQueue, setIsInQueue] = useState(false);
-    const [isExpanded, setIsExpanded] = useState(false); // <--- FOR VIEW MORE
+    const [isExpanded, setIsExpanded] = useState(false); 
     
     const [syncing, setSyncing] = useState(false);
     const [actionLoading, setActionLoading] = useState(false);
@@ -49,33 +48,59 @@ export default function ArtworkDetail() {
     }, [id]);
 
     async function loadInitialData() {
+        const fullQrString = String(id);
+        
+        if (!fullQrString || fullQrString === "undefined") {
+            setLoading(false);
+            return;
+        }
+
         setLoading(true);
         try {
-            const artworkId = parseInt(id as string);
-            const savedStatus = isArtSaved(id as string);
+            const savedStatus = isArtSaved(fullQrString);
             setIsSaved(savedStatus);
 
             let displayData;
             if (savedStatus) {
                 const allOffline = getOfflineArt();
-                displayData = allOffline.find((a: any) => a.id === artworkId);
+                displayData = allOffline.find((a: any) => a.qr_code_data === fullQrString);
             }
 
             if (!displayData) {
-                const { data, error } = await supabase.from('artworks').select('*').eq('id', artworkId).single();
+                const { data, error } = await supabase
+                    .from('artworks')
+                    .select('*')
+                    .eq('qr_code_data', fullQrString) 
+                    .maybeSingle();
+                
                 if (error) throw error;
                 displayData = data;
+            }
+            
+            if (!displayData) {
+                setLoading(false);
+                Alert.alert(
+                    "Not Found", 
+                    "This artwork is not in our records yet.",
+                    [{ text: "Back to Scanner", onPress: () => router.replace('/scanner') }]
+                );
+                return;
             }
             
             setArtwork(displayData);
             
             const { data: { user } } = await supabase.auth.getUser();
             if (user) {
-                const { data: queueCheck } = await supabase.from('queue').select('id').eq('user_id', user.id).eq('artwork_id', artworkId).maybeSingle();
+                const { data: queueCheck } = await supabase
+                    .from('queue')
+                    .select('id')
+                    .eq('user_id', user.id)
+                    .eq('artwork_id', displayData.id) 
+                    .maybeSingle();
                 setIsInQueue(!!queueCheck);
             }
         } catch (e) {
-            console.error(e);
+            console.error("Load Error:", e);
             Alert.alert("Error", "Could not load details.");
         } finally {
             setLoading(false);
@@ -85,14 +110,14 @@ export default function ArtworkDetail() {
     async function toggleQueue() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return Alert.alert("Join us!", "Sign in to save for later.");
+        
         setActionLoading(true);
-        const artworkId = parseInt(id as string);
         try {
             if (isInQueue) {
-                await supabase.from('queue').delete().eq('user_id', user.id).eq('artwork_id', artworkId);
+                await supabase.from('queue').delete().eq('user_id', user.id).eq('artwork_id', artwork.id);
                 setIsInQueue(false);
             } else {
-                await supabase.from('queue').insert({ user_id: user.id, artwork_id: artworkId });
+                await supabase.from('queue').insert({ user_id: user.id, artwork_id: artwork.id });
                 setIsInQueue(true);
             }
         } catch (err) { Alert.alert("Error", "Action failed."); } 
@@ -100,8 +125,9 @@ export default function ArtworkDetail() {
     }
 
     async function handleOfflineSync() {
+        const currentQrId = String(id);
         if (isSaved) {
-            removeArtOffline(id as string);
+            removeArtOffline(currentQrId);
             setIsSaved(false);
             Alert.alert("Removed", "Removed from offline collection.");
         } else {
@@ -133,16 +159,18 @@ export default function ArtworkDetail() {
         <View style={styles.centered}><ActivityIndicator size="large" color={COLORS.primary.navy} /></View>
     );
 
-    // Logic for "View More"
     const blocks = artwork?.description_blocks || [];
-    const shouldShowExpand = blocks.length > 1;
     const visibleBlocks = isExpanded ? blocks : blocks.slice(0, 1);
 
     return (
         <View style={styles.container}>
             <StatusBar barStyle="dark-content" />
             
-            <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+            {/* UPDATED: Explicitly Navigate back to the Scanner */}
+            <TouchableOpacity 
+                onPress={() => router.replace('/scanner')} 
+                style={styles.backButton}
+            >
                 <ChevronLeft color={COLORS.primary.navy} size={24} />
             </TouchableOpacity>
 
@@ -187,7 +215,12 @@ export default function ArtworkDetail() {
                         )}
                     </View>
 
-                    <Text style={styles.mainTitle}>{artwork?.title}</Text>
+                    <View style={styles.brandContainer}>
+                        <Text style={styles.mainTitle} numberOfLines={2}>
+                            {artwork?.title}
+                        </Text>
+                    </View>
+                    
                     <Text style={styles.artistName}>{artwork?.artist}</Text>
 
                     {artwork?.audio_url && (
@@ -200,21 +233,17 @@ export default function ArtworkDetail() {
                     )}
                 </View>
 
-                {/* UPDATED NARRATIVE WITH VIEW MORE */}
                 <View style={styles.descriptionCard}>
                     <View style={styles.cardHeader}>
                         <Info size={18} color={COLORS.primary.navy} />
                         <Text style={styles.cardHeaderTitle}>The Narrative</Text>
                     </View>
                     
-                    {visibleBlocks.map((block: any, index: number) => {
-                        if (block.type === 'text') {
-                            return <Text key={index} style={styles.bodyText}>{block.content}</Text>;
-                        }
-                        return null;
-                    })}
+                    {visibleBlocks.map((block: any, index: number) => (
+                        <Text key={index} style={styles.bodyText}>{block.content}</Text>
+                    ))}
 
-                    {shouldShowExpand && (
+                    {blocks.length > 1 && (
                         <TouchableOpacity 
                             style={styles.viewMoreButton} 
                             onPress={() => setIsExpanded(!isExpanded)}
@@ -276,12 +305,10 @@ const styles = StyleSheet.create({
     yearText: { fontSize: 13, color: '#94A3B8', fontWeight: '600' },
     offlineReady: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 'auto', backgroundColor: '#DCFCE7', paddingHorizontal: 8, borderRadius: 6 },
     offlineReadyText: { fontSize: 9, fontWeight: '900', color: '#166534' },
-    mainTitle: { fontSize: 26, fontWeight: '900', color: COLORS.primary.navy, marginBottom: 4 },
+    brandContainer: { paddingTop: 8, paddingBottom: 4, overflow: 'visible' },
+    mainTitle: { fontSize: 26, fontWeight: '900', color: COLORS.primary.navy, marginBottom: 4, lineHeight: 34 },
     artistName: { fontSize: 16, color: '#64748B', fontWeight: '500', marginBottom: 25 },
-    audioPill: { 
-        flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.primary.navy,
-        padding: 8, paddingRight: 20, borderRadius: 100, alignSelf: 'flex-start'
-    },
+    audioPill: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.primary.navy, padding: 8, paddingRight: 20, borderRadius: 100, alignSelf: 'flex-start' },
     audioPillActive: { backgroundColor: '#8B7355' }, 
     audioIconCircle: { width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.1)', justifyContent: 'center', alignItems: 'center', marginRight: 10 },
     audioPillText: { color: '#FFF', fontSize: 13, fontWeight: '700' },
@@ -289,20 +316,8 @@ const styles = StyleSheet.create({
     cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 15 },
     cardHeaderTitle: { fontSize: 12, fontWeight: '900', color: COLORS.primary.navy, textTransform: 'uppercase' },
     bodyText: { fontSize: 16, lineHeight: 26, color: '#444', marginBottom: 10 },
-    
-    // VIEW MORE STYLES
-    viewMoreButton: { 
-        flexDirection: 'row', 
-        alignItems: 'center', 
-        justifyContent: 'center', 
-        marginTop: 10, 
-        paddingTop: 10, 
-        borderTopWidth: 1, 
-        borderTopColor: '#F5F5F2',
-        gap: 5
-    },
+    viewMoreButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#F5F5F2', gap: 5 },
     viewMoreText: { color: '#8B7355', fontWeight: '700', fontSize: 14 },
-
     videoCard: { backgroundColor: '#FFF', borderRadius: 24, padding: 10, paddingBottom: 15, borderWidth: 1, borderColor: '#EDEDED' },
     videoCardLabel: { fontSize: 11, fontWeight: '800', color: '#94A3B8', textAlign: 'center', marginVertical: 12, textTransform: 'uppercase' },
     videoPlayerWrapper: { borderRadius: 18, overflow: 'hidden', backgroundColor: '#000' },

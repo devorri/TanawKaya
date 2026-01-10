@@ -5,13 +5,11 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import {
-    Bell,
     Camera,
     Check,
     ChevronRight,
     Eye,
     LogOut,
-    Settings,
     ShieldCheck,
     User,
     X
@@ -228,21 +226,9 @@ export default function AdminProfile() {
                         <ChevronRight color="#CBD5E1" size={20} />
                     </TouchableOpacity>
 
-                    <TouchableOpacity style={styles.menuItem}>
-                        <View style={styles.iconBox}>
-                            <Settings color={COLORS.primary.navy} size={20} />
-                        </View>
-                        <Text style={styles.menuText}>System Settings</Text>
-                        <ChevronRight color="#CBD5E1" size={20} />
-                    </TouchableOpacity>
+                    
 
-                    <TouchableOpacity style={styles.menuItem}>
-                        <View style={styles.iconBox}>
-                            <Bell color={COLORS.primary.navy} size={20} />
-                        </View>
-                        <Text style={styles.menuText}>Push Notifications</Text>
-                        <ChevronRight color="#CBD5E1" size={20} />
-                    </TouchableOpacity>
+                    
 
                     <View style={styles.divider} />
 

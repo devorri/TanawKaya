@@ -8,8 +8,7 @@ import {
   Image as ImageIcon,
   Plus,
   QrCode,
-  TrendingUp,
-  Users
+  TrendingUp
 } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import {
@@ -108,12 +107,16 @@ export default function AdminDashboard() {
                             <Text style={styles.statNumber}>{stats.artworks}</Text>
                             <Text style={styles.statLabel}>Collection</Text>
                         </View>
-                        <div style={styles.statDivider} />
+                        
+                        <View style={styles.statDivider} />
+                        
                         <View style={styles.statItem}>
                             <Text style={styles.statNumber}>{stats.users}</Text>
                             <Text style={styles.statLabel}>Active Users</Text>
                         </View>
-                        <div style={styles.statDivider} />
+                        
+                        <View style={styles.statDivider} />
+                        
                         <View style={styles.statItem}>
                             <TrendingUp size={24} color={COLORS.primary.yellow} />
                             <Text style={styles.statLabel}>Growth</Text>
@@ -121,7 +124,7 @@ export default function AdminDashboard() {
                     </View>
                 </View>
 
-                {/* --- MAIN ACTION: CREATE ART --- */}
+                {/* --- MAIN ACTION --- */}
                 <TouchableOpacity 
                     style={styles.mainAction} 
                     onPress={() => router.push('/admin/create-art')}
@@ -157,20 +160,13 @@ export default function AdminDashboard() {
                     />
                     <AdminCard 
                         title="Visitor Insights" 
-                        subtitle="Scan traffic & data"
+                        subtitle="Demographics & Trends"
                         value="Stats" 
                         icon={Activity} 
                         color="#10B981"
-                        onPress={() => { /* Potential future route: /admin/analytics */ }} 
+                        onPress={() => router.push('/admin/visitor-insights')} 
                     />
-                    <AdminCard 
-                        title="Access Control" 
-                        subtitle="Admin & staff roles"
-                        value="Config" 
-                        icon={Users} 
-                        color="#F59E0B"
-                        onPress={() => { /* Potential future route: /admin/users */ }} 
-                    />
+                    
                 </View>
 
                 {/* --- FOOTER INFO --- */}

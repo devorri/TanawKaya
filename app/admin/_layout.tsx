@@ -32,6 +32,27 @@ export default function AdminTabLayout() {
           tabBarIcon: ({ color }) => <LayoutDashboard size={24} color={color} />,
         }}
       />
+      
+      {/* --- HIDDEN SCREENS (No Tab Bar Icon) --- */}
+      
+      <Tabs.Screen
+        name="gallery-manager"
+        options={{
+          href: null, // Hides from tab bar
+          headerShown: false, 
+        }}
+      />
+
+      <Tabs.Screen
+        name="visitor-insights"
+        options={{
+          href: null, // Hides from tab bar
+          headerShown: false,
+        }}
+      />
+
+      {/* --- VISIBLE TABS --- */}
+
       <Tabs.Screen
         name="create-art"
         options={{
@@ -40,6 +61,7 @@ export default function AdminTabLayout() {
           tabBarIcon: ({ color }) => <PlusSquare size={24} color={color} />,
         }}
       />
+
       <Tabs.Screen
         name="qr-manager"
         options={{
@@ -48,6 +70,7 @@ export default function AdminTabLayout() {
           tabBarIcon: ({ color }) => <QrCode size={24} color={color} />,
         }}
       />
+
       <Tabs.Screen
         name="profile"
         options={{

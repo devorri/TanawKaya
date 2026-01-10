@@ -1,6 +1,6 @@
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { BookOpen, GripVertical, Play, Sparkles, Trash2 } from 'lucide-react-native';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
@@ -24,13 +24,13 @@ export default function ToViewQueue() {
   const [queue, setQueue] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Fetch queue on mount
-  useEffect(() => {
-    fetchQueue();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      fetchQueue();
+    }, [])
+  );
 
   async function fetchQueue() {
-    setLoading(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
@@ -38,7 +38,6 @@ export default function ToViewQueue() {
         return;
       }
 
-      // Fetch queue and join with artworks table
       const { data, error } = await supabase
         .from('queue')
         .select(`
@@ -59,7 +58,6 @@ export default function ToViewQueue() {
       if (error) throw error;
 
       if (data) {
-        // Flatten the data so 'artworks' properties are top-level for easier rendering
         const formatted = data.map((item: any) => ({
           queueRecordId: item.id,
           ...item.artworks,
@@ -82,8 +80,6 @@ export default function ToViewQueue() {
         .eq('id', queueRecordId);
 
       if (error) throw error;
-
-      // Update local state to remove item immediately
       setQueue(prev => prev.filter(item => item.queueRecordId !== queueRecordId));
     } catch (error: any) {
       Alert.alert("Error", "Could not remove item from itinerary.");
@@ -123,11 +119,14 @@ export default function ToViewQueue() {
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" />
       
-      {/* --- HEADER --- */}
       <View style={styles.header}>
         <View style={styles.headerRow}>
           <Sparkles color={COLORS.primary.yellow} size={20} fill={COLORS.primary.yellow} />
-          <ThemedText style={styles.headerTitle}>My Itinerary</ThemedText>
+          
+          {/* brandContainer fixes the clipping issue */}
+          <View style={styles.brandContainer}>
+            <ThemedText style={styles.headerTitle}>My Itinerary</ThemedText>
+          </View>
         </View>
         <Text style={styles.headerSub}>
           {loading ? "Updating your trip..." : `${queue.length} masterpieces waiting for you`}
@@ -165,7 +164,6 @@ export default function ToViewQueue() {
         </View>
       )}
 
-      {/* --- FOOTER START BUTTON --- */}
       {!loading && queue.length > 0 && (
         <View style={styles.footer}>
           <TouchableOpacity 
@@ -199,16 +197,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8
   },
+  // NEW STYLES FOR CLIPPING FIX
+  brandContainer: {
+    paddingTop: 8,
+    paddingBottom: 4,
+    overflow: 'visible',
+  },
   headerTitle: { 
     fontSize: 28, 
     fontWeight: '900', 
     color: COLORS.primary.navy,
-    letterSpacing: -0.5
+    letterSpacing: -0.5,
+    lineHeight: 34,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   headerSub: { 
     fontSize: 15, 
     color: '#71717A', 
-    marginTop: 4,
+    marginTop: 2,
     fontWeight: '500' 
   },
   loadingCenter: {

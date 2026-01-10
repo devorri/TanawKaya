@@ -1,10 +1,13 @@
 import { useRouter } from 'expo-router';
 import {
-    Accessibility,
     Camera,
     Check,
     ChevronRight,
+    Eye,
+    EyeOff,
     Info,
+    KeyRound,
+    Lock,
     LogOut,
     Settings,
     ShieldCheck,
@@ -40,6 +43,7 @@ export default function ProfileScreen() {
     const [loading, setLoading] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
     
+    // Profile State
     const [profile, setProfile] = useState<{
         id: string;
         nickname: string;
@@ -51,6 +55,12 @@ export default function ProfileScreen() {
     // Form State
     const [newNickname, setNewNickname] = useState('');
     const [newUsername, setNewUsername] = useState('');
+
+    // Password State
+    const [isChangingPassword, setIsChangingPassword] = useState(false);
+    const [newPassword, setNewPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
 
     useEffect(() => {
         fetchProfile();
@@ -72,6 +82,7 @@ export default function ProfileScreen() {
         }
     }
 
+    // --- AVATAR LOGIC ---
     const pickImage = async () => {
         const result = await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ImagePicker.MediaTypeOptions.Images,
@@ -115,6 +126,7 @@ export default function ProfileScreen() {
         }
     };
 
+    // --- PROFILE UPDATE LOGIC ---
     const handleUpdateProfile = async () => {
         setLoading(true);
         try {
@@ -133,6 +145,36 @@ export default function ProfileScreen() {
             Alert.alert("Success", "Profile updated!");
         } catch (error: any) {
             Alert.alert("Error", error.message);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    // --- PASSWORD UPDATE LOGIC ---
+    const handleChangePassword = async () => {
+        if (newPassword !== confirmPassword) {
+            Alert.alert("Error", "Passwords do not match!");
+            return;
+        }
+        if (newPassword.length < 6) {
+            Alert.alert("Error", "Password must be at least 6 characters.");
+            return;
+        }
+
+        setLoading(true);
+        try {
+            const { error } = await supabase.auth.updateUser({
+                password: newPassword
+            });
+
+            if (error) throw error;
+
+            Alert.alert("Success", "Password updated successfully!");
+            setIsChangingPassword(false);
+            setNewPassword('');
+            setConfirmPassword('');
+        } catch (error: any) {
+            Alert.alert("Update Failed", error.message);
         } finally {
             setLoading(false);
         }
@@ -158,6 +200,7 @@ export default function ProfileScreen() {
             
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
                 
+                {/* --- HEADER --- */}
                 <View style={styles.topNav}>
                     <View style={styles.brandRow}>
                         <Sparkles color={COLORS.primary.yellow} size={18} fill={COLORS.primary.yellow} />
@@ -222,14 +265,55 @@ export default function ProfileScreen() {
                 <View style={styles.menuContainer}>
                     <Text style={styles.sectionLabel}>Account Management</Text>
                     
-                    <TouchableOpacity style={styles.menuItem}>
-                        <View style={[styles.iconBox, { backgroundColor: '#F0F9FF' }]}>
-                            <Accessibility color="#0369A1" size={20} />
-                        </View>
-                        <Text style={styles.menuText}>Accessibility Profile</Text>
-                        <ChevronRight color="#D1D5DB" size={20} />
-                    </TouchableOpacity>
+                    {/* CHANGE PASSWORD INLINE FORM */}
+                    {!isChangingPassword ? (
+                        <TouchableOpacity style={styles.menuItem} onPress={() => setIsChangingPassword(true)}>
+                            <View style={[styles.iconBox, { backgroundColor: '#F0FDF4' }]}>
+                                <Lock color="#16A34A" size={20} />
+                            </View>
+                            <Text style={styles.menuText}>Change Password</Text>
+                            <ChevronRight color="#D1D5DB" size={20} />
+                        </TouchableOpacity>
+                    ) : (
+                        <View style={styles.passwordSection}>
+                            <View style={styles.passwordHeader}>
+                                <KeyRound color={COLORS.primary.navy} size={18} />
+                                <Text style={styles.passwordTitle}>New Password</Text>
+                                <TouchableOpacity onPress={() => setIsChangingPassword(false)}>
+                                    <Text style={styles.cancelText}>Cancel</Text>
+                                </TouchableOpacity>
+                            </View>
 
+                            <View style={styles.inputWrapper}>
+                                <TextInput 
+                                    style={styles.passwordInput}
+                                    placeholder="New password"
+                                    secureTextEntry={!showPassword}
+                                    value={newPassword}
+                                    onChangeText={setNewPassword}
+                                    placeholderTextColor="#94A3B8"
+                                />
+                                <TouchableOpacity style={styles.eyeIcon} onPress={() => setShowPassword(!showPassword)}>
+                                    {showPassword ? <EyeOff size={18} color="#94A3B8" /> : <Eye size={18} color="#94A3B8" />}
+                                </TouchableOpacity>
+                            </View>
+
+                            <TextInput 
+                                style={[styles.passwordInput, {marginTop: 10}]}
+                                placeholder="Confirm password"
+                                secureTextEntry={!showPassword}
+                                value={confirmPassword}
+                                onChangeText={setConfirmPassword}
+                                placeholderTextColor="#94A3B8"
+                            />
+
+                            <TouchableOpacity style={styles.applyBtn} onPress={handleChangePassword} disabled={loading}>
+                                {loading ? <ActivityIndicator color="#FFF" /> : <Text style={styles.applyBtnText}>Update Password</Text>}
+                            </TouchableOpacity>
+                        </View>
+                    )}
+
+                    
                     {profile?.role === 'admin' && (
                         <TouchableOpacity 
                             style={styles.menuItem}
@@ -243,7 +327,10 @@ export default function ProfileScreen() {
                         </TouchableOpacity>
                     )}
 
-                    <TouchableOpacity style={styles.menuItem}>
+                    <TouchableOpacity 
+                        style={styles.menuItem}
+                        onPress={() => router.push('/about-app')}
+                    >
                         <View style={[styles.iconBox, { backgroundColor: '#F5F3FF' }]}>
                             <Info color="#6D28D9" size={20} />
                         </View>
@@ -296,4 +383,15 @@ const styles = StyleSheet.create({
     logoutItem: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 16, backgroundColor: '#FEF2F2' },
     logoutText: { flex: 1, fontSize: 16, fontWeight: '700', color: '#DC2626' },
     versionText: { textAlign: 'center', color: '#CBD5E1', fontSize: 12, marginTop: 40 },
+    
+    // Password Section Styles
+    passwordSection: { backgroundColor: '#F8FAFC', padding: 16, borderRadius: 20, marginBottom: 10, borderWidth: 1, borderColor: '#E2E8F0' },
+    passwordHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 12, gap: 8 },
+    passwordTitle: { flex: 1, fontSize: 14, fontWeight: '800', color: COLORS.primary.navy },
+    cancelText: { fontSize: 12, fontWeight: '700', color: '#EF4444' },
+    inputWrapper: { position: 'relative', justifyContent: 'center' },
+    passwordInput: { backgroundColor: '#FFF', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 12, padding: 12, fontSize: 14, color: COLORS.primary.navy },
+    eyeIcon: { position: 'absolute', right: 12 },
+    applyBtn: { backgroundColor: COLORS.primary.navy, padding: 14, borderRadius: 12, marginTop: 15, alignItems: 'center' },
+    applyBtnText: { color: '#FFF', fontWeight: '900', fontSize: 14 },
 });

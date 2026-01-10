@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Bell, LayoutGrid, Search, Sparkles } from 'lucide-react-native';
+import { LayoutGrid, Search, Sparkles } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -103,9 +103,7 @@ export default function HomeScreen() {
             <ThemedText style={{color: COLORS.primary.navy}}>kaya</ThemedText>
           </ThemedText>
         </View>
-        <TouchableOpacity style={styles.notifCircle}>
-          <Bell color={COLORS.primary.navy} size={20} />
-        </TouchableOpacity>
+        
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollPadding}>

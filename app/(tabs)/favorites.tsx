@@ -100,7 +100,11 @@ export default function FavoritesScreen() {
           <View style={styles.brandIcon}>
             <Sparkles color={COLORS.primary.yellow} size={16} fill={COLORS.primary.yellow} />
           </View>
-          <ThemedText style={styles.headerTitle}>My Collection</ThemedText>
+          
+          {/* Brand Container added here to fix clipping */}
+          <View style={styles.brandContainer}>
+            <ThemedText style={styles.headerTitle}>My Collection</ThemedText>
+          </View>
         </View>
         <Text style={styles.headerSub}>Offline masterpieces for accessible viewing.</Text>
       </View>
@@ -148,8 +152,24 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 15 },
   headerTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   brandIcon: { backgroundColor: COLORS.primary.navy, padding: 6, borderRadius: 8 },
-  headerTitle: { fontSize: 26, fontWeight: '900', color: COLORS.primary.navy, letterSpacing: -0.5 },
-  headerSub: { fontSize: 14, color: '#71717A', marginTop: 6, fontWeight: '500' },
+  
+  // NEW STYLES FOR CLIPPING FIX
+  brandContainer: {
+    paddingTop: 8,
+    paddingBottom: 4,
+    overflow: 'visible',
+  },
+  headerTitle: { 
+    fontSize: 26, 
+    fontWeight: '900', 
+    color: COLORS.primary.navy, 
+    letterSpacing: -0.5,
+    lineHeight: 32,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
+  },
+
+  headerSub: { fontSize: 14, color: '#71717A', marginTop: 2, fontWeight: '500' },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   list: { paddingHorizontal: 20, paddingBottom: 100 },
   artCard: {

@@ -8,6 +8,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 export default function ScannerScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
+  const [isNavigating, setIsNavigating] = useState(false); 
   const router = useRouter();
 
   if (!permission) {
@@ -29,20 +30,28 @@ export default function ScannerScreen() {
   }
 
   const handleBarCodeScanned = ({ data }: { data: string }) => {
-    if (scanned) return;
+    // If already scanned or currently switching screens, ignore
+    if (scanned || isNavigating) return;
     
+    if (!data) return;
+
+    // 1. Lock state immediately to prevent "Infinite Scans"
     setScanned(true);
+    setIsNavigating(true);
     
-    // 1. Accessibility Feedback (Haptics + Voice for PWD)
+    // 2. Feedback
     AccessibilityService.triggerSuccess();
     AccessibilityService.announce("Artwork scanned. Opening details.");
 
-    // 2. Navigation
-    // We navigate to /artwork/[id] using the data from the QR code
-    router.push(`/artwork/${data}`);
+    // 3. Navigation
+    // Using replace() ensures that "Back" doesn't lead back to a re-triggering scanner
+    router.replace(`/artwork/${data}`);
 
-    // Reset scanner after 3 seconds so the user can scan a different piece
-    setTimeout(() => setScanned(false), 3000);
+    // 4. Reset lock after a delay (safety net)
+    setTimeout(() => {
+      setScanned(false);
+      setIsNavigating(false);
+    }, 3000);
   };
 
   return (
@@ -63,6 +72,7 @@ export default function ScannerScreen() {
           <View style={styles.middleContainer}>
             <View style={styles.unfocusedContainer}></View>
             <View style={styles.focusedContainer}>
+              {/* Corner Brackets */}
               <View style={styles.cornerTopLeft} />
               <View style={styles.cornerTopRight} />
               <View style={styles.cornerBottomLeft} />
@@ -70,7 +80,7 @@ export default function ScannerScreen() {
               
               {scanned && (
                 <View style={styles.scannedNotice}>
-                  <Text style={styles.scannedText}>Loading Art...</Text>
+                  <Text style={styles.scannedText}>Finding Artwork...</Text>
                 </View>
               )}
             </View>
@@ -89,10 +99,10 @@ export default function ScannerScreen() {
         </View>
       </CameraView>
       
-      {/* Close Button to return Home */}
+      {/* Close Button: Returns to Home and clears the Scanner from history */}
       <TouchableOpacity 
         style={styles.closeBtn} 
-        onPress={() => router.push('/')}
+        onPress={() => router.replace('/')}
       >
         <X color="white" size={24} />
       </TouchableOpacity>
@@ -109,7 +119,6 @@ const styles = StyleSheet.create({
   middleContainer: { flexDirection: 'row', height: 280 },
   focusedContainer: { width: 280, position: 'relative', backgroundColor: 'transparent' },
   
-  // Custom Corner Styling
   cornerTopLeft: { position: 'absolute', top: 0, left: 0, width: 40, height: 40, borderTopWidth: 5, borderLeftWidth: 5, borderColor: '#5D3FD3', borderRadius: 2 },
   cornerTopRight: { position: 'absolute', top: 0, right: 0, width: 40, height: 40, borderTopWidth: 5, borderRightWidth: 5, borderColor: '#5D3FD3', borderRadius: 2 },
   cornerBottomLeft: { position: 'absolute', bottom: 0, left: 0, width: 40, height: 40, borderBottomWidth: 5, borderLeftWidth: 5, borderColor: '#5D3FD3', borderRadius: 2 },
