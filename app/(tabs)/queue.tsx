@@ -1,7 +1,9 @@
 import { useRouter } from 'expo-router';
 import { BookOpen, GripVertical, Play, Sparkles, Trash2 } from 'lucide-react-native';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+    ActivityIndicator,
+    Alert,
     FlatList,
     Image,
     Platform,
@@ -15,19 +17,77 @@ import {
 
 import { ThemedText } from '@/components/themed-text';
 import { COLORS } from '@/constants/Colors';
+import { supabase } from '@/lib/supabase';
 
 export default function ToViewQueue() {
   const router = useRouter();
+  const [queue, setQueue] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  // Mock data - updated to match tanaw.kaya branding
-  const [queue, setQueue] = useState([
-    { id: '1', title: 'Spoliarium', artist: 'Juan Luna', thumbnail: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?q=80&w=200', type: 'Painting' },
-    { id: '2', title: 'The Making of the Philippine Flag', artist: 'Fernando Amorsolo', thumbnail: 'https://images.unsplash.com/photo-1578301978693-85fa9c0320b9?q=80&w=200', type: 'Painting' },
-    { id: '3', title: 'Oblation', artist: 'Guillermo Tolentino', thumbnail: 'https://images.unsplash.com/photo-1549490349-8643362247b5?q=80&w=200', type: 'Sculpture' },
-  ]);
+  // Fetch queue on mount
+  useEffect(() => {
+    fetchQueue();
+  }, []);
 
-  const removeFromQueue = (id: string) => {
-    setQueue(prev => prev.filter(item => item.id !== id));
+  async function fetchQueue() {
+    setLoading(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        setLoading(false);
+        return;
+      }
+
+      // Fetch queue and join with artworks table
+      const { data, error } = await supabase
+        .from('queue')
+        .select(`
+          id,
+          artwork_id,
+          added_at,
+          artworks (
+            id,
+            title,
+            artist,
+            image_urls,
+            category
+          )
+        `)
+        .eq('user_id', user.id)
+        .order('added_at', { ascending: true });
+
+      if (error) throw error;
+
+      if (data) {
+        // Flatten the data so 'artworks' properties are top-level for easier rendering
+        const formatted = data.map((item: any) => ({
+          queueRecordId: item.id,
+          ...item.artworks,
+        }));
+        setQueue(formatted);
+      }
+    } catch (error: any) {
+      console.error("Queue Fetch Error:", error.message);
+      Alert.alert("Error", "Could not load your itinerary.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const removeFromQueue = async (queueRecordId: string) => {
+    try {
+      const { error } = await supabase
+        .from('queue')
+        .delete()
+        .eq('id', queueRecordId);
+
+      if (error) throw error;
+
+      // Update local state to remove item immediately
+      setQueue(prev => prev.filter(item => item.queueRecordId !== queueRecordId));
+    } catch (error: any) {
+      Alert.alert("Error", "Could not remove item from itinerary.");
+    }
   };
 
   const renderItem = ({ item }: { item: any }) => (
@@ -37,17 +97,23 @@ export default function ToViewQueue() {
     >
       <GripVertical size={20} color="#D1D5DB" style={styles.dragHandle} />
       
-      <Image source={{ uri: item.thumbnail }} style={styles.thumb} />
+      <Image 
+        source={{ uri: item.image_urls?.[0] || 'https://via.placeholder.com/150' }} 
+        style={styles.thumb} 
+      />
       
       <View style={styles.details}>
         <Text style={styles.title} numberOfLines={1}>{item.title}</Text>
-        <Text style={styles.artist}>{item.artist}</Text>
+        <Text style={styles.artist}>{item.artist || 'Unknown Artist'}</Text>
         <View style={styles.typeBadge}>
-          <Text style={styles.typeText}>{item.type}</Text>
+          <Text style={styles.typeText}>{item.category || 'Exhibit'}</Text>
         </View>
       </View>
 
-      <TouchableOpacity onPress={() => removeFromQueue(item.id)} style={styles.removeBtn}>
+      <TouchableOpacity 
+        onPress={() => removeFromQueue(item.queueRecordId)} 
+        style={styles.removeBtn}
+      >
         <Trash2 size={18} color="#EF4444" />
       </TouchableOpacity>
     </TouchableOpacity>
@@ -63,16 +129,24 @@ export default function ToViewQueue() {
           <Sparkles color={COLORS.primary.yellow} size={20} fill={COLORS.primary.yellow} />
           <ThemedText style={styles.headerTitle}>My Itinerary</ThemedText>
         </View>
-        <Text style={styles.headerSub}>{queue.length} masterpieces waiting for you</Text>
+        <Text style={styles.headerSub}>
+          {loading ? "Updating your trip..." : `${queue.length} masterpieces waiting for you`}
+        </Text>
       </View>
 
-      {queue.length > 0 ? (
+      {loading ? (
+        <View style={styles.loadingCenter}>
+          <ActivityIndicator size="large" color={COLORS.primary.navy} />
+        </View>
+      ) : queue.length > 0 ? (
         <FlatList
           data={queue}
           renderItem={renderItem}
-          keyExtractor={item => item.id}
+          keyExtractor={item => item.queueRecordId}
           contentContainerStyle={styles.listContainer}
           showsVerticalScrollIndicator={false}
+          onRefresh={fetchQueue}
+          refreshing={loading}
         />
       ) : (
         <View style={styles.emptyContainer}>
@@ -91,7 +165,8 @@ export default function ToViewQueue() {
         </View>
       )}
 
-      {queue.length > 0 && (
+      {/* --- FOOTER START BUTTON --- */}
+      {!loading && queue.length > 0 && (
         <View style={styles.footer}>
           <TouchableOpacity 
             style={styles.startBtn} 
@@ -115,7 +190,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF' 
   },
   header: { 
-    
     paddingHorizontal: 20, 
     paddingTop: Platform.OS === 'android' ? 15 : 10,
     paddingBottom: 20 
@@ -126,9 +200,6 @@ const styles = StyleSheet.create({
     gap: 8
   },
   headerTitle: { 
-    paddingHorizontal: 20,
-    paddingTop: 24, // Increased spacing to prevent text cutoff
-    paddingBottom: 25,
     fontSize: 28, 
     fontWeight: '900', 
     color: COLORS.primary.navy,
@@ -139,6 +210,11 @@ const styles = StyleSheet.create({
     color: '#71717A', 
     marginTop: 4,
     fontWeight: '500' 
+  },
+  loadingCenter: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center'
   },
   listContainer: { 
     paddingHorizontal: 20, 
@@ -163,9 +239,9 @@ const styles = StyleSheet.create({
     marginRight: 8 
   },
   thumb: { 
-    width: 60, 
-    height: 60, 
-    borderRadius: 12, 
+    width: 65, 
+    height: 65, 
+    borderRadius: 14, 
     backgroundColor: '#F1F5F9' 
   },
   details: { 
@@ -180,13 +256,14 @@ const styles = StyleSheet.create({
   artist: { 
     fontSize: 13, 
     color: '#64748B', 
-    fontWeight: '500' 
+    fontWeight: '500',
+    marginTop: 2
   },
   typeBadge: { 
     alignSelf: 'flex-start', 
     backgroundColor: '#F1F5F9', 
     paddingHorizontal: 8, 
-    paddingVertical: 2, 
+    paddingVertical: 3, 
     borderRadius: 6, 
     marginTop: 6 
   },
@@ -197,9 +274,9 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase' 
   },
   removeBtn: { 
-    padding: 8,
+    padding: 10,
     backgroundColor: '#FEF2F2',
-    borderRadius: 10,
+    borderRadius: 12,
     marginLeft: 5
   },
   emptyContainer: { 
@@ -248,20 +325,20 @@ const styles = StyleSheet.create({
     right: 0,
     paddingHorizontal: 20,
     paddingBottom: Platform.OS === 'ios' ? 40 : 25,
-    backgroundColor: 'rgba(255,255,255,0.9)', // Slight blur effect
+    backgroundColor: 'rgba(255,255,255,0.92)',
   },
   startBtn: {
     backgroundColor: COLORS.primary.navy,
     height: 64,
-    borderRadius: 20,
+    borderRadius: 22,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     gap: 12,
     shadowColor: COLORS.primary.navy,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.2,
-    shadowRadius: 15,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
     elevation: 8,
   },
   playIconContainer: {

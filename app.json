@@ -10,7 +10,7 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.yourname.tanawkaya" 
+      "bundleIdentifier": "com.yourname.tanawkaya"
     },
     "android": {
       "package": "com.yourname.tanawkaya",
@@ -47,6 +47,13 @@
         "expo-image-picker",
         {
           "photosPermission": "Allow Tanaw Kaya to access your photos to upload museum artwork."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow Tanaw Kaya to save QR codes to your gallery.",
+          "savePhotosPermission": "Allow Tanaw Kaya to save QR codes to your gallery."
         }
       ]
     ],

@@ -1,219 +1,310 @@
+import { supabase } from '@/lib/supabase';
+import { Audio, ResizeMode, Video } from 'expo-av';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
-    ArrowLeft,
+    BookOpen,
     CheckCircle2,
-    Heart,
-    Mic,
+    ChevronDown,
+    ChevronLeft,
+    ChevronUp,
+    Headphones,
+    Info,
     Play,
-    Share2,
     Sparkles
 } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
+    ActivityIndicator, Alert,
     Dimensions,
-    Image,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View
+    Image, ScrollView,
+    StatusBar, StyleSheet, Text, TouchableOpacity, View
 } from 'react-native';
 
 import { COLORS } from '@/constants/Colors';
-import { supabase } from '@/lib/supabase';
 import { downloadArtworkForOffline } from '../../lib/offlineLogic';
-import { isArtSaved, removeArtOffline } from '../../lib/sqlite';
+import { getOfflineArt, isArtSaved, removeArtOffline } from '../../lib/sqlite';
 
 const { width } = Dimensions.get('window');
 
-export default function ArtworkDetailScreen() {
-  const { id } = useLocalSearchParams();
-  const router = useRouter();
-  
-  const [artwork, setArtwork] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [isSaved, setIsSaved] = useState(false);
-  const [syncing, setSyncing] = useState(false);
+export default function ArtworkDetail() {
+    const { id } = useLocalSearchParams();
+    const router = useRouter();
+    
+    const [artwork, setArtwork] = useState<any>(null);
+    const [loading, setLoading] = useState(true);
+    const [sound, setSound] = useState<Audio.Sound | null>(null);
+    const [isPlaying, setIsPlaying] = useState(false);
+    
+    // Feature States
+    const [isSaved, setIsSaved] = useState(false);
+    const [isInQueue, setIsInQueue] = useState(false);
+    const [isExpanded, setIsExpanded] = useState(false); // <--- FOR VIEW MORE
+    
+    const [syncing, setSyncing] = useState(false);
+    const [actionLoading, setActionLoading] = useState(false);
 
-  useEffect(() => {
-    fetchArtworkDetails();
-    checkOfflineStatus();
-  }, [id]);
+    useEffect(() => {
+        loadInitialData();
+        return () => { if (sound) sound.unloadAsync(); };
+    }, [id]);
 
-  const fetchArtworkDetails = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('artworks')
-        .select('*')
-        .eq('id', id)
-        .single();
+    async function loadInitialData() {
+        setLoading(true);
+        try {
+            const artworkId = parseInt(id as string);
+            const savedStatus = isArtSaved(id as string);
+            setIsSaved(savedStatus);
 
-      if (error) throw error;
-      setArtwork(data);
-    } catch (error: any) {
-      console.error(error.message);
-      Alert.alert("Error", "Could not load artwork details.");
-    } finally {
-      setLoading(false);
+            let displayData;
+            if (savedStatus) {
+                const allOffline = getOfflineArt();
+                displayData = allOffline.find((a: any) => a.id === artworkId);
+            }
+
+            if (!displayData) {
+                const { data, error } = await supabase.from('artworks').select('*').eq('id', artworkId).single();
+                if (error) throw error;
+                displayData = data;
+            }
+            
+            setArtwork(displayData);
+            
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+                const { data: queueCheck } = await supabase.from('queue').select('id').eq('user_id', user.id).eq('artwork_id', artworkId).maybeSingle();
+                setIsInQueue(!!queueCheck);
+            }
+        } catch (e) {
+            console.error(e);
+            Alert.alert("Error", "Could not load details.");
+        } finally {
+            setLoading(false);
+        }
     }
-  };
 
-  const checkOfflineStatus = () => {
-    const saved = isArtSaved(id as string);
-    setIsSaved(saved);
-  };
-
-  const handleToggleSave = async () => {
-    if (isSaved) {
-      // Remove from SQLite
-      removeArtOffline(id as string);
-      setIsSaved(false);
-      Alert.alert("Removed", "Artwork removed from offline collection.");
-    } else {
-      setSyncing(true);
-      // 1. Download files to FileSystem
-      const success = await downloadArtworkForOffline(artwork);
-      
-      if (success) {
-        setIsSaved(true);
-        Alert.alert("Success", "Masterpiece saved for offline & accessible use!");
-      } else {
-        Alert.alert("Sync Failed", "Check your connection and try again.");
-      }
-      setSyncing(false);
+    async function toggleQueue() {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return Alert.alert("Join us!", "Sign in to save for later.");
+        setActionLoading(true);
+        const artworkId = parseInt(id as string);
+        try {
+            if (isInQueue) {
+                await supabase.from('queue').delete().eq('user_id', user.id).eq('artwork_id', artworkId);
+                setIsInQueue(false);
+            } else {
+                await supabase.from('queue').insert({ user_id: user.id, artwork_id: artworkId });
+                setIsInQueue(true);
+            }
+        } catch (err) { Alert.alert("Error", "Action failed."); } 
+        finally { setActionLoading(false); }
     }
-  };
 
-  if (loading) return (
-    <View style={styles.centered}>
-      <ActivityIndicator size="large" color={COLORS.primary.navy} />
-    </View>
-  );
+    async function handleOfflineSync() {
+        if (isSaved) {
+            removeArtOffline(id as string);
+            setIsSaved(false);
+            Alert.alert("Removed", "Removed from offline collection.");
+        } else {
+            setSyncing(true);
+            const success = await downloadArtworkForOffline(artwork);
+            if (success) {
+                setIsSaved(true);
+                Alert.alert("Success", "Saved for offline viewing!");
+            }
+            setSyncing(false);
+        }
+    }
 
-  return (
-    <View style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false}>
-        {/* --- IMAGE HEADER --- */}
-        <View style={styles.imageContainer}>
-          <Image 
-            source={{ uri: artwork.image_urls?.[0] || artwork.image_url }} 
-            style={styles.mainImage} 
-          />
-          
-          <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-            <ArrowLeft color="#000" size={24} />
-          </TouchableOpacity>
+    async function toggleAudio() {
+        try {
+            if (sound) {
+                isPlaying ? await sound.pauseAsync() : await sound.playAsync();
+                setIsPlaying(!isPlaying);
+            } else if (artwork?.audio_url) {
+                const { sound: newSound } = await Audio.Sound.createAsync({ uri: artwork.audio_url }, { shouldPlay: true });
+                setSound(newSound);
+                setIsPlaying(true);
+                newSound.setOnPlaybackStatusUpdate((s: any) => { if (s.didJustFinish) setIsPlaying(false); });
+            }
+        } catch (err) { Alert.alert("Audio Error", "Audio guide unavailable."); }
+    }
 
-          <View style={styles.actionFloat}>
-            <TouchableOpacity style={styles.circleBtn}>
-              <Share2 color={COLORS.primary.navy} size={20} />
+    if (loading) return (
+        <View style={styles.centered}><ActivityIndicator size="large" color={COLORS.primary.navy} /></View>
+    );
+
+    // Logic for "View More"
+    const blocks = artwork?.description_blocks || [];
+    const shouldShowExpand = blocks.length > 1;
+    const visibleBlocks = isExpanded ? blocks : blocks.slice(0, 1);
+
+    return (
+        <View style={styles.container}>
+            <StatusBar barStyle="dark-content" />
+            
+            <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+                <ChevronLeft color={COLORS.primary.navy} size={24} />
             </TouchableOpacity>
-            <TouchableOpacity 
-              style={[styles.circleBtn, isSaved && styles.savedBtn]} 
-              onPress={handleToggleSave}
-              disabled={syncing}
-            >
-              {syncing ? (
-                <ActivityIndicator size="small" color={COLORS.primary.yellow} />
-              ) : (
-                <Heart 
-                  color={isSaved ? COLORS.primary.yellow : COLORS.primary.navy} 
-                  fill={isSaved ? COLORS.primary.yellow : 'transparent'} 
-                  size={20} 
-                />
-              )}
-            </TouchableOpacity>
-          </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+                
+                <View style={styles.imageCardContainer}>
+                    <View style={styles.artworkShadowBox}>
+                        <Image source={{ uri: artwork?.image_urls?.[0] }} style={styles.artworkImage} />
+                    </View>
+                </View>
+
+                <View style={styles.actionRow}>
+                    <TouchableOpacity 
+                        style={[styles.actionTab, isInQueue && styles.tabActive]} 
+                        onPress={toggleQueue}
+                        disabled={actionLoading}
+                    >
+                        <BookOpen size={20} color={isInQueue ? "#FFF" : "#64748B"} />
+                        <Text style={[styles.tabText, isInQueue && styles.tabTextActive]}>
+                            {isInQueue ? "In View Later" : "Add to View Later"}
+                        </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity style={styles.actionTab} onPress={handleOfflineSync}>
+                        {syncing ? <ActivityIndicator size="small" color={COLORS.primary.navy} /> : (
+                            <Sparkles size={20} color={isSaved ? COLORS.primary.yellow : "#64748B"} fill={isSaved ? COLORS.primary.yellow : "transparent"} />
+                        )}
+                        <Text style={styles.tabText}>{isSaved ? "Saved" : "Save Offline"}</Text>
+                    </TouchableOpacity>
+                </View>
+
+                <View style={styles.infoCard}>
+                    <View style={styles.badgeRow}>
+                        <Text style={styles.categoryBadge}>{artwork?.category || 'Exhibit'}</Text>
+                        <Text style={styles.dot}>•</Text>
+                        <Text style={styles.yearText}>{artwork?.date_text || 'Contemporary'}</Text>
+                        {isSaved && (
+                            <View style={styles.offlineReady}>
+                                <CheckCircle2 size={10} color="#166534" />
+                                <Text style={styles.offlineReadyText}>OFFLINE</Text>
+                            </View>
+                        )}
+                    </View>
+
+                    <Text style={styles.mainTitle}>{artwork?.title}</Text>
+                    <Text style={styles.artistName}>{artwork?.artist}</Text>
+
+                    {artwork?.audio_url && (
+                        <TouchableOpacity activeOpacity={0.9} style={[styles.audioPill, isPlaying && styles.audioPillActive]} onPress={toggleAudio}>
+                            <View style={[styles.audioIconCircle, isPlaying && { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
+                                {isPlaying ? <Headphones color="#FFF" size={16} /> : <Play color="#FFF" size={16} fill="white" />}
+                            </View>
+                            <Text style={styles.audioPillText}>{isPlaying ? "Guide Playing..." : "Play Audio Guide"}</Text>
+                        </TouchableOpacity>
+                    )}
+                </View>
+
+                {/* UPDATED NARRATIVE WITH VIEW MORE */}
+                <View style={styles.descriptionCard}>
+                    <View style={styles.cardHeader}>
+                        <Info size={18} color={COLORS.primary.navy} />
+                        <Text style={styles.cardHeaderTitle}>The Narrative</Text>
+                    </View>
+                    
+                    {visibleBlocks.map((block: any, index: number) => {
+                        if (block.type === 'text') {
+                            return <Text key={index} style={styles.bodyText}>{block.content}</Text>;
+                        }
+                        return null;
+                    })}
+
+                    {shouldShowExpand && (
+                        <TouchableOpacity 
+                            style={styles.viewMoreButton} 
+                            onPress={() => setIsExpanded(!isExpanded)}
+                        >
+                            <Text style={styles.viewMoreText}>
+                                {isExpanded ? "Show Less" : "Read Full Narrative"}
+                            </Text>
+                            {isExpanded ? <ChevronUp size={16} color="#8B7355" /> : <ChevronDown size={16} color="#8B7355" />}
+                        </TouchableOpacity>
+                    )}
+                </View>
+
+                {artwork?.video_url && (
+                    <View style={styles.videoCard}>
+                        <Text style={styles.videoCardLabel}>Sign Language Interpretation</Text>
+                        <View style={styles.videoPlayerWrapper}>
+                            <Video source={{ uri: artwork.video_url }} style={styles.videoPlayer} useNativeControls resizeMode={ResizeMode.COVER} />
+                        </View>
+                    </View>
+                )}
+
+                <View style={{ height: 100 }} />
+            </ScrollView>
         </View>
-
-        {/* --- CONTENT --- */}
-        <View style={styles.detailsBox}>
-          <View style={styles.badgeRow}>
-            <View style={styles.categoryBadge}>
-              <Text style={styles.categoryText}>{artwork.category}</Text>
-            </View>
-            {isSaved && (
-              <View style={styles.offlineReady}>
-                <CheckCircle2 size={12} color="#166534" />
-                <Text style={styles.offlineReadyText}>Available Offline</Text>
-              </View>
-            )}
-          </View>
-
-          <Text style={styles.title}>{artwork.title}</Text>
-          <Text style={styles.artist}>by {artwork.artist}</Text>
-
-          {/* --- ACCESSIBILITY TOOLS --- */}
-          <View style={styles.toolsGrid}>
-            <TouchableOpacity style={styles.toolCard}>
-              <View style={[styles.toolIcon, { backgroundColor: '#E0E7FF' }]}>
-                <Mic color="#4338CA" size={22} />
-              </View>
-              <Text style={styles.toolLabel}>Audio Guide</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.toolCard}>
-              <View style={[styles.toolIcon, { backgroundColor: '#FEF3C7' }]}>
-                <Play color="#B45309" size={22} />
-              </View>
-              <Text style={styles.toolLabel}>Sign Language</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.divider} />
-
-          <Text style={styles.sectionTitle}>About this piece</Text>
-          <Text style={styles.description}>{artwork.description}</Text>
-        </View>
-      </ScrollView>
-
-      {/* --- BOTTOM SYNC BAR (Only when downloading) --- */}
-      {syncing && (
-        <View style={styles.syncBar}>
-          <Sparkles color={COLORS.primary.yellow} size={18} />
-          <Text style={styles.syncText}>Downloading high-quality assets...</Text>
-        </View>
-      )}
-    </View>
-  );
+    );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFF' },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  imageContainer: { width: width, height: 400 },
-  mainImage: { width: '100%', height: '100%', resizeMode: 'cover' },
-  backBtn: { 
-    position: 'absolute', top: 50, left: 20, 
-    backgroundColor: 'rgba(255,255,255,0.8)', padding: 10, borderRadius: 15 
-  },
-  actionFloat: { position: 'absolute', bottom: -25, right: 30, flexDirection: 'row', gap: 15 },
-  circleBtn: { 
-    width: 55, height: 55, borderRadius: 28, backgroundColor: '#FFF', 
-    justifyContent: 'center', alignItems: 'center', elevation: 5,
-    shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 10
-  },
-  savedBtn: { backgroundColor: COLORS.primary.navy },
-  detailsBox: { paddingHorizontal: 25, paddingTop: 40, paddingBottom: 100 },
-  badgeRow: { flexDirection: 'row', gap: 10, marginBottom: 15 },
-  categoryBadge: { backgroundColor: '#F3F4F6', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
-  categoryText: { fontSize: 12, fontWeight: '700', color: COLORS.primary.navy, textTransform: 'uppercase' },
-  offlineReady: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#DCFCE7', paddingHorizontal: 10, borderRadius: 8 },
-  offlineReadyText: { fontSize: 11, fontWeight: '700', color: '#166534' },
-  title: { fontSize: 30, fontWeight: '900', color: '#1A1A1A', letterSpacing: -0.5 },
-  artist: { fontSize: 18, color: '#71717A', marginTop: 5, fontWeight: '500' },
-  toolsGrid: { flexDirection: 'row', gap: 20, marginTop: 30 },
-  toolCard: { flex: 1, alignItems: 'center', padding: 15, borderRadius: 20, backgroundColor: '#FAFAFA', borderWidth: 1, borderColor: '#F1F1F4' },
-  toolIcon: { width: 50, height: 50, borderRadius: 25, justifyContent: 'center', alignItems: 'center', marginBottom: 10 },
-  toolLabel: { fontSize: 13, fontWeight: '700', color: '#1A1A1A' },
-  divider: { height: 1, backgroundColor: '#F1F1F4', marginVertical: 30 },
-  sectionTitle: { fontSize: 20, fontWeight: '800', color: '#1A1A1A', marginBottom: 12 },
-  description: { fontSize: 16, color: '#4B5563', lineHeight: 26 },
-  syncBar: { 
-    position: 'absolute', bottom: 0, width: '100%', backgroundColor: COLORS.primary.navy, 
-    flexDirection: 'row', padding: 20, alignItems: 'center', gap: 12, borderTopLeftRadius: 20, borderTopRightRadius: 20 
-  },
-  syncText: { color: '#FFF', fontWeight: '700', fontSize: 14 }
+    container: { flex: 1, backgroundColor: '#F5F5F2' },
+    centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    scrollContent: { paddingTop: 80, paddingHorizontal: 20 },
+    backButton: { 
+        position: 'absolute', top: 55, left: 20, zIndex: 50, 
+        backgroundColor: '#FFF', width: 45, height: 45, borderRadius: 15, 
+        justifyContent: 'center', alignItems: 'center', elevation: 5
+    },
+    imageCardContainer: { marginBottom: 20 },
+    artworkShadowBox: { 
+        width: '100%', height: 400, borderRadius: 24, backgroundColor: '#FFF', 
+        overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 20, elevation: 12
+    },
+    artworkImage: { width: '100%', height: '100%', resizeMode: 'cover' },
+    actionRow: { flexDirection: 'row', gap: 10, marginBottom: 20 },
+    actionTab: { 
+        flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', 
+        backgroundColor: '#FFF', paddingVertical: 14, borderRadius: 15, gap: 8,
+        borderWidth: 1, borderColor: '#EDEDED'
+    },
+    tabActive: { backgroundColor: COLORS.primary.navy, borderColor: COLORS.primary.navy },
+    tabText: { fontSize: 13, fontWeight: '700', color: '#64748B' },
+    tabTextActive: { color: '#FFF' },
+    infoCard: { 
+        backgroundColor: '#FFF', borderRadius: 24, padding: 25, marginBottom: 15,
+        borderWidth: 1, borderColor: '#EDEDED'
+    },
+    badgeRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
+    categoryBadge: { fontSize: 10, fontWeight: '800', color: '#8B7355', textTransform: 'uppercase' },
+    dot: { marginHorizontal: 8, color: '#CBD5E1' },
+    yearText: { fontSize: 13, color: '#94A3B8', fontWeight: '600' },
+    offlineReady: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 'auto', backgroundColor: '#DCFCE7', paddingHorizontal: 8, borderRadius: 6 },
+    offlineReadyText: { fontSize: 9, fontWeight: '900', color: '#166534' },
+    mainTitle: { fontSize: 26, fontWeight: '900', color: COLORS.primary.navy, marginBottom: 4 },
+    artistName: { fontSize: 16, color: '#64748B', fontWeight: '500', marginBottom: 25 },
+    audioPill: { 
+        flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.primary.navy,
+        padding: 8, paddingRight: 20, borderRadius: 100, alignSelf: 'flex-start'
+    },
+    audioPillActive: { backgroundColor: '#8B7355' }, 
+    audioIconCircle: { width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.1)', justifyContent: 'center', alignItems: 'center', marginRight: 10 },
+    audioPillText: { color: '#FFF', fontSize: 13, fontWeight: '700' },
+    descriptionCard: { backgroundColor: '#FFF', borderRadius: 24, padding: 25, marginBottom: 15, borderWidth: 1, borderColor: '#EDEDED' },
+    cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 15 },
+    cardHeaderTitle: { fontSize: 12, fontWeight: '900', color: COLORS.primary.navy, textTransform: 'uppercase' },
+    bodyText: { fontSize: 16, lineHeight: 26, color: '#444', marginBottom: 10 },
+    
+    // VIEW MORE STYLES
+    viewMoreButton: { 
+        flexDirection: 'row', 
+        alignItems: 'center', 
+        justifyContent: 'center', 
+        marginTop: 10, 
+        paddingTop: 10, 
+        borderTopWidth: 1, 
+        borderTopColor: '#F5F5F2',
+        gap: 5
+    },
+    viewMoreText: { color: '#8B7355', fontWeight: '700', fontSize: 14 },
+
+    videoCard: { backgroundColor: '#FFF', borderRadius: 24, padding: 10, paddingBottom: 15, borderWidth: 1, borderColor: '#EDEDED' },
+    videoCardLabel: { fontSize: 11, fontWeight: '800', color: '#94A3B8', textAlign: 'center', marginVertical: 12, textTransform: 'uppercase' },
+    videoPlayerWrapper: { borderRadius: 18, overflow: 'hidden', backgroundColor: '#000' },
+    videoPlayer: { width: '100%', height: 210 }
 });

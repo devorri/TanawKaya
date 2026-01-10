@@ -23,7 +23,7 @@ const CATEGORIES = ['All', 'Paintings', 'Sculptures', 'Historical', 'Digital'];
 export default function HomeScreen() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
-  const [nickname, setNickname] = useState('Guest');
+  const [nickname, setNickname] = useState('');
   const [artworks, setArtworks] = useState<any[]>([]);
   const [filteredArtworks, setFilteredArtworks] = useState<any[]>([]);
   const [activeCategory, setActiveCategory] = useState('All');
@@ -44,29 +44,48 @@ export default function HomeScreen() {
   }, [searchQuery, artworks]);
 
   async function fetchProfile() {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) {
-      const { data } = await supabase.from('profiles').select('nickname').eq('id', user.id).single();
-      if (data) setNickname(data.nickname);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('nickname, username')
+          .eq('id', user.id)
+          .single();
+
+        if (error) throw error;
+
+        if (data) {
+          // Priority: Nickname > Username > Fallback
+          const displayName = data.nickname || data.username || 'Art Lover';
+          setNickname(displayName);
+        }
+      }
+    } catch (error) {
+      console.error("Profile Fetch Error:", error);
+      setNickname('Explorer');
     }
   }
 
   async function fetchArtworks() {
     setLoading(true);
-    let query = supabase.from('artworks').select('*').order('created_at', { ascending: false });
-    
-    if (activeCategory !== 'All') {
-      query = query.eq('category', activeCategory);
+    try {
+      let query = supabase.from('artworks').select('*').order('created_at', { ascending: false });
+      
+      if (activeCategory !== 'All') {
+        query = query.eq('category', activeCategory);
+      }
+      
+      const { data, error } = await query;
+      if (error) throw error;
+
+      setArtworks(data || []);
+      setFilteredArtworks(data || []);
+    } catch (error: any) {
+      console.log("Fetch Error:", error.message);
+    } finally {
+      setLoading(false);
     }
-    
-    const { data, error } = await query;
-    if (error) {
-        console.log("Fetch Error:", error.message);
-    } else {
-        setArtworks(data || []);
-        setFilteredArtworks(data || []);
-    }
-    setLoading(false);
   }
 
   return (
@@ -93,7 +112,9 @@ export default function HomeScreen() {
         
         {/* --- 2. GREETING & SEARCH --- */}
         <View style={styles.welcomeBox}>
-          <ThemedText style={styles.greetingTitle}>Mabuhay, {nickname}!</ThemedText>
+          <ThemedText style={styles.greetingTitle}>
+            {nickname ? `Mabuhay, ${nickname}!` : "Mabuhay!"}
+          </ThemedText>
           <ThemedText style={styles.greetingSub}>Discover the soul of Philippine art.</ThemedText>
           
           <View style={styles.searchBar}>
@@ -140,9 +161,9 @@ export default function HomeScreen() {
                 key={item.id}
                 title={item.title}
                 artist={item.artist}
-                // FIX: Access first image in array, or fallback to singular column
+                // Using image_urls array from your schema
                 imageUrl={item.image_urls?.[0] || item.image_url} 
-                category={item.category}
+                category={item.category || 'Exhibit'}
                 onPress={() => router.push(`/artwork/${item.id}`)}
               />
             ))
@@ -205,6 +226,9 @@ const styles = StyleSheet.create({
     paddingBottom: 25,
   },
   greetingTitle: {
+   
+    paddingTop: 24,
+    paddingBottom: 25,
     fontSize: 26,
     fontWeight: '800',
     color: '#1A1A1A',
