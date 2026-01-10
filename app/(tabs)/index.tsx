@@ -99,8 +99,8 @@ export default function HomeScreen() {
             <Sparkles color={COLORS.primary.yellow} size={18} fill={COLORS.primary.yellow} />
           </View>
           <ThemedText style={styles.brandName}>
-            tanaw<ThemedText style={{color: COLORS.primary.yellow}}>. </ThemedText>
-            <ThemedText style={{color: COLORS.primary.navy}}>kaya</ThemedText>
+            Inclu<ThemedText style={{color: COLORS.primary.yellow}}>. </ThemedText>
+            <ThemedText style={{color: COLORS.primary.navy}}>Siview</ThemedText>
           </ThemedText>
         </View>
         

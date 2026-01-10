@@ -204,7 +204,7 @@ export default function ProfileScreen() {
                 <View style={styles.topNav}>
                     <View style={styles.brandRow}>
                         <Sparkles color={COLORS.primary.yellow} size={18} fill={COLORS.primary.yellow} />
-                        <ThemedText style={styles.brandName}>tanaw<ThemedText style={{color: COLORS.primary.yellow}}>. </ThemedText>kaya</ThemedText>
+                        <ThemedText style={styles.brandName}>Inclu<ThemedText style={{color: COLORS.primary.yellow}}>. </ThemedText>Siview</ThemedText>
                     </View>
                     <TouchableOpacity 
                         style={[styles.settingsBtn, isEditing && {backgroundColor: '#FEE2E2'}]}
@@ -334,7 +334,7 @@ export default function ProfileScreen() {
                         <View style={[styles.iconBox, { backgroundColor: '#F5F3FF' }]}>
                             <Info color="#6D28D9" size={20} />
                         </View>
-                        <Text style={styles.menuText}>About Tanaw Kaya</Text>
+                        <Text style={styles.menuText}>About IncluSiview</Text>
                         <ChevronRight color="#D1D5DB" size={20} />
                     </TouchableOpacity>
 

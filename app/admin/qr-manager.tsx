@@ -227,7 +227,7 @@ export default function QRManager() {
                 color="#1C2B48"
               />
             </View>
-            <Text style={styles.labelMuseum}>TANAW MUSEUM</Text>
+            <Text style={styles.labelMuseum}>INCLUSIVIEW MUSEUM</Text>
           </View>
         </ViewShot>
       </View>

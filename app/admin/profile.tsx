@@ -238,7 +238,7 @@ export default function AdminProfile() {
                     </TouchableOpacity>
                 </View>
 
-                <Text style={styles.versionText}>tanaw.kaya admin v1.0.4</Text>
+                <Text style={styles.versionText}>IncluSiview admin v1.0.4</Text>
             </ScrollView>
         </SafeAreaView>
     );

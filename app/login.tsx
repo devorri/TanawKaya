@@ -86,7 +86,7 @@ export default function Login() {
                         <Text style={styles.logoEmoji}>🤟</Text>
                     </View>
                     <Text style={styles.brandName}>
-                        tanaw<Text style={{ color: COLORS.primary.yellow }}>.kaya</Text>
+                        Inclu<Text style={{ color: COLORS.primary.yellow }}>.Siview</Text>
                     </Text>
                     <Text style={styles.brandTagline}>MUSEUM FOR ALL</Text>
                 </View>

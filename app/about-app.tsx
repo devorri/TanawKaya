@@ -26,7 +26,7 @@ export default function AboutAppScreen() {
     const router = useRouter();
 
     const openEmail = () => {
-        Linking.openURL('mailto:tanawkaya@gmail.com');
+        Linking.openURL('mailto:inclusiview@gmail.com');
     };
 
     return (
