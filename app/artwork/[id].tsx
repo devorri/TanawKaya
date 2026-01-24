@@ -48,31 +48,44 @@ export default function ArtworkDetail() {
     }, [id]);
 
     async function loadInitialData() {
-        const fullQrString = String(id);
+        const routeParam = String(id);
         
-        if (!fullQrString || fullQrString === "undefined") {
+        if (!routeParam || routeParam === "undefined") {
             setLoading(false);
             return;
         }
 
         setLoading(true);
         try {
-            const savedStatus = isArtSaved(fullQrString);
+            // 1. Check SQLite for Offline version
+            const savedStatus = isArtSaved(routeParam);
             setIsSaved(savedStatus);
 
             let displayData;
             if (savedStatus) {
                 const allOffline = getOfflineArt();
-                displayData = allOffline.find((a: any) => a.qr_code_data === fullQrString);
+                // Check if offline record matches ID (BigInt) or QR Code (Text)
+                displayData = allOffline.find((a: any) => 
+                    String(a.id) === routeParam || a.qr_code_data === routeParam
+                );
             }
 
+            // 2. Fetch from Supabase if not found/offline
             if (!displayData) {
-                const { data, error } = await supabase
-                    .from('artworks')
-                    .select('*')
-                    .eq('qr_code_data', fullQrString) 
-                    .maybeSingle();
-                
+                let query = supabase.from('artworks').select('*');
+
+                // Check if the param is a number (Database ID) or string (QR Data)
+                const isNumeric = /^\d+$/.test(routeParam);
+
+                if (isNumeric) {
+                    // Try matching primary key ID OR the QR code text
+                    query = query.or(`id.eq.${routeParam},qr_code_data.eq.${routeParam}`);
+                } else {
+                    // It's definitely a QR string
+                    query = query.eq('qr_code_data', routeParam);
+                }
+
+                const { data, error } = await query.maybeSingle();
                 if (error) throw error;
                 displayData = data;
             }
@@ -82,13 +95,14 @@ export default function ArtworkDetail() {
                 Alert.alert(
                     "Not Found", 
                     "This artwork is not in our records yet.",
-                    [{ text: "Back to Scanner", onPress: () => router.replace('/scanner') }]
+                    [{ text: "Back", onPress: () => router.back() }]
                 );
                 return;
             }
             
             setArtwork(displayData);
             
+            // 3. Check if user has this in their "View Later" queue
             const { data: { user } } = await supabase.auth.getUser();
             if (user) {
                 const { data: queueCheck } = await supabase
@@ -120,14 +134,16 @@ export default function ArtworkDetail() {
                 await supabase.from('queue').insert({ user_id: user.id, artwork_id: artwork.id });
                 setIsInQueue(true);
             }
-        } catch (err) { Alert.alert("Error", "Action failed."); } 
-        finally { setActionLoading(false); }
+        } catch (err) { 
+            Alert.alert("Error", "Action failed."); 
+        } finally { 
+            setActionLoading(false); 
+        }
     }
 
     async function handleOfflineSync() {
-        const currentQrId = String(id);
         if (isSaved) {
-            removeArtOffline(currentQrId);
+            removeArtOffline(String(id));
             setIsSaved(false);
             Alert.alert("Removed", "Removed from offline collection.");
         } else {
@@ -147,16 +163,25 @@ export default function ArtworkDetail() {
                 isPlaying ? await sound.pauseAsync() : await sound.playAsync();
                 setIsPlaying(!isPlaying);
             } else if (artwork?.audio_url) {
-                const { sound: newSound } = await Audio.Sound.createAsync({ uri: artwork.audio_url }, { shouldPlay: true });
+                const { sound: newSound } = await Audio.Sound.createAsync(
+                    { uri: artwork.audio_url }, 
+                    { shouldPlay: true }
+                );
                 setSound(newSound);
                 setIsPlaying(true);
-                newSound.setOnPlaybackStatusUpdate((s: any) => { if (s.didJustFinish) setIsPlaying(false); });
+                newSound.setOnPlaybackStatusUpdate((s: any) => { 
+                    if (s.didJustFinish) setIsPlaying(false); 
+                });
             }
-        } catch (err) { Alert.alert("Audio Error", "Audio guide unavailable."); }
+        } catch (err) { 
+            Alert.alert("Audio Error", "Audio guide unavailable."); 
+        }
     }
 
     if (loading) return (
-        <View style={styles.centered}><ActivityIndicator size="large" color={COLORS.primary.navy} /></View>
+        <View style={styles.centered}>
+            <ActivityIndicator size="large" color={COLORS.primary.navy} />
+        </View>
     );
 
     const blocks = artwork?.description_blocks || [];
@@ -166,9 +191,8 @@ export default function ArtworkDetail() {
         <View style={styles.container}>
             <StatusBar barStyle="dark-content" />
             
-            {/* UPDATED: Explicitly Navigate back to the Scanner */}
             <TouchableOpacity 
-                onPress={() => router.replace('/scanner')} 
+                onPress={() => router.back()} 
                 style={styles.backButton}
             >
                 <ChevronLeft color={COLORS.primary.navy} size={24} />
@@ -196,7 +220,11 @@ export default function ArtworkDetail() {
 
                     <TouchableOpacity style={styles.actionTab} onPress={handleOfflineSync}>
                         {syncing ? <ActivityIndicator size="small" color={COLORS.primary.navy} /> : (
-                            <Sparkles size={20} color={isSaved ? COLORS.primary.yellow : "#64748B"} fill={isSaved ? COLORS.primary.yellow : "transparent"} />
+                            <Sparkles 
+                                size={20} 
+                                color={isSaved ? COLORS.primary.yellow : "#64748B"} 
+                                fill={isSaved ? COLORS.primary.yellow : "transparent"} 
+                            />
                         )}
                         <Text style={styles.tabText}>{isSaved ? "Saved" : "Save Offline"}</Text>
                     </TouchableOpacity>
@@ -224,7 +252,11 @@ export default function ArtworkDetail() {
                     <Text style={styles.artistName}>{artwork?.artist}</Text>
 
                     {artwork?.audio_url && (
-                        <TouchableOpacity activeOpacity={0.9} style={[styles.audioPill, isPlaying && styles.audioPillActive]} onPress={toggleAudio}>
+                        <TouchableOpacity 
+                            activeOpacity={0.9} 
+                            style={[styles.audioPill, isPlaying && styles.audioPillActive]} 
+                            onPress={toggleAudio}
+                        >
                             <View style={[styles.audioIconCircle, isPlaying && { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
                                 {isPlaying ? <Headphones color="#FFF" size={16} /> : <Play color="#FFF" size={16} fill="white" />}
                             </View>
@@ -260,7 +292,12 @@ export default function ArtworkDetail() {
                     <View style={styles.videoCard}>
                         <Text style={styles.videoCardLabel}>Sign Language Interpretation</Text>
                         <View style={styles.videoPlayerWrapper}>
-                            <Video source={{ uri: artwork.video_url }} style={styles.videoPlayer} useNativeControls resizeMode={ResizeMode.COVER} />
+                            <Video 
+                                source={{ uri: artwork.video_url }} 
+                                style={styles.videoPlayer} 
+                                useNativeControls 
+                                resizeMode={ResizeMode.COVER} 
+                            />
                         </View>
                     </View>
                 )}

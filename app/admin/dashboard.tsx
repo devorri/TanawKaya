@@ -1,26 +1,26 @@
-import { COLORS } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { useRouter } from 'expo-router';
 import {
-  Activity,
-  ChevronRight,
-  Database,
-  Image as ImageIcon,
-  Plus,
-  QrCode,
-  TrendingUp
+    Activity,
+    ChevronRight,
+    Database,
+    Image as ImageIcon,
+    Plus,
+    QrCode,
+    TrendingUp,
+    Users
 } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import {
-  Platform,
-  RefreshControl,
-  SafeAreaView,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View
+    Platform,
+    RefreshControl,
+    SafeAreaView,
+    ScrollView,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View
 } from 'react-native';
 
 export default function AdminDashboard() {
@@ -35,12 +35,10 @@ export default function AdminDashboard() {
     const fetchStats = async () => {
         setRefreshing(true);
         try {
-            // Fetch total count of artworks
             const { count: artCount } = await supabase
                 .from('artworks')
                 .select('*', { count: 'exact', head: true });
             
-            // Fetch total count of registered profiles
             const { count: userCount } = await supabase
                 .from('profiles')
                 .select('*', { count: 'exact', head: true });
@@ -58,8 +56,8 @@ export default function AdminDashboard() {
 
     const AdminCard = ({ title, value, icon: Icon, onPress, color, subtitle }: any) => (
         <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.7}>
-            <View style={[styles.iconContainer, { backgroundColor: color + '15' }]}>
-                <Icon color={color} size={22} />
+            <View style={[styles.iconContainer, { backgroundColor: color + '10' }]}>
+                <Icon color={color} size={20} />
             </View>
             <View style={styles.cardText}>
                 <Text style={styles.cardTitle}>{title}</Text>
@@ -67,7 +65,7 @@ export default function AdminDashboard() {
             </View>
             <View style={styles.cardRight}>
                 <Text style={[styles.cardValue, { color: color }]}>{value}</Text>
-                <ChevronRight color="#CBD5E1" size={18} />
+                <ChevronRight color="#CBD5E1" size={16} />
             </View>
         </TouchableOpacity>
     );
@@ -77,29 +75,30 @@ export default function AdminDashboard() {
             <StatusBar barStyle="dark-content" />
             <ScrollView 
                 contentContainerStyle={styles.container}
+                showsVerticalScrollIndicator={false}
                 refreshControl={
                     <RefreshControl 
                         refreshing={refreshing} 
                         onRefresh={fetchStats} 
-                        tintColor={COLORS.primary.navy} 
+                        tintColor="#D2042D" 
                     />
                 }
             >
                 
-                {/* --- WELCOME HEADER --- */}
+                {/* --- 1. CLEAN HEADER --- */}
                 <View style={styles.header}>
                     <Text style={styles.dateText}>
                         {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
                     </Text>
                     <Text style={styles.welcomeText}>
-                        System <Text style={{color: COLORS.primary.yellow}}>Overview</Text>
+                        Admin <Text style={{color: '#D2042D'}}>Console</Text>
                     </Text>
                 </View>
 
-                {/* --- LIVE PULSE SECTION --- */}
+                {/* --- 2. PULSE CARD (NAVY DOMINANT) --- */}
                 <View style={styles.pulseCard}>
                     <View style={styles.pulseHeader}>
-                        <Activity size={16} color={COLORS.primary.yellow} />
+                        <Activity size={14} color="#D2042D" />
                         <Text style={styles.pulseTitle}>MUSEUM PULSE</Text>
                     </View>
                     <View style={styles.statsRow}>
@@ -112,67 +111,66 @@ export default function AdminDashboard() {
                         
                         <View style={styles.statItem}>
                             <Text style={styles.statNumber}>{stats.users}</Text>
-                            <Text style={styles.statLabel}>Active Users</Text>
+                            <Text style={styles.statLabel}>Users</Text>
                         </View>
                         
                         <View style={styles.statDivider} />
                         
                         <View style={styles.statItem}>
-                            <TrendingUp size={24} color={COLORS.primary.yellow} />
+                            <TrendingUp size={24} color="#D2042D" />
                             <Text style={styles.statLabel}>Growth</Text>
                         </View>
                     </View>
                 </View>
 
-                {/* --- MAIN ACTION --- */}
+                {/* --- 3. PRIMARY ACTION (RED ACCENT) --- */}
                 <TouchableOpacity 
                     style={styles.mainAction} 
                     onPress={() => router.push('/admin/create-art')}
                 >
                     <View style={styles.plusCircle}>
-                        <Plus color={COLORS.primary.navy} size={28} strokeWidth={3} />
+                        <Plus color="#FFF" size={24} strokeWidth={3} />
                     </View>
                     <View>
                         <Text style={styles.mainActionTitle}>Curate New Piece</Text>
-                        <Text style={styles.mainActionSub}>Upload art & accessibility media</Text>
+                        <Text style={styles.mainActionSub}>Add masterpieces to the registry</Text>
                     </View>
                 </TouchableOpacity>
 
-                {/* --- MANAGEMENT LIST --- */}
+                {/* --- 4. OPERATIONS LIST --- */}
                 <Text style={styles.sectionTitle}>Registry Operations</Text>
                 
                 <View style={styles.menuGrid}>
                     <AdminCard 
                         title="Gallery Manager" 
-                        subtitle="Edit existing pieces"
-                        value="View" 
+                        subtitle="Edit or remove artwork data"
+                        value="Open" 
                         icon={ImageIcon} 
-                        color="#6366F1"
+                        color="#001F3F" // Navy
                         onPress={() => router.push('/admin/gallery-manager')} 
                     />
                     <AdminCard 
                         title="QR Code Center" 
-                        subtitle="Print exhibit labels"
+                        subtitle="Generate & print physical labels"
                         value="Manage" 
                         icon={QrCode} 
-                        color="#EC4899"
+                        color="#D2042D" // Red
                         onPress={() => router.push('/admin/qr-manager')} 
                     />
                     <AdminCard 
-                        title="Visitor Insights" 
-                        subtitle="Demographics & Trends"
+                        title="User Insights" 
+                        subtitle="View accessibility preferences"
                         value="Stats" 
-                        icon={Activity} 
-                        color="#10B981"
+                        icon={Users} 
+                        color="#001F3F" // Navy
                         onPress={() => router.push('/admin/visitor-insights')} 
                     />
-                    
                 </View>
 
-                {/* --- FOOTER INFO --- */}
+                {/* --- 5. SYSTEM STATUS --- */}
                 <View style={styles.footerInfo}>
-                    <Database size={14} color="#94A3B8" />
-                    <Text style={styles.footerText}>Cloud Sync Active • Production v1.0</Text>
+                    <Database size={12} color="#94A3B8" />
+                    <Text style={styles.footerText}>Secure Cloud Sync Active</Text>
                 </View>
 
             </ScrollView>
@@ -183,49 +181,51 @@ export default function AdminDashboard() {
 const styles = StyleSheet.create({
     safeArea: { 
         flex: 1, 
-        backgroundColor: '#FFF',
+        backgroundColor: '#FAFAFB',
         paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 
     },
     container: { 
-        padding: 20, 
+        paddingHorizontal: 20, 
+        paddingTop: 20,
         paddingBottom: 40 
     },
     header: { 
-        marginBottom: 25 
+        marginBottom: 30 
     },
     dateText: { 
-        fontSize: 13, 
-        fontWeight: '700', 
+        fontSize: 12, 
+        fontWeight: '800', 
         color: '#94A3B8', 
         textTransform: 'uppercase', 
-        letterSpacing: 1 
+        letterSpacing: 1.5 
     },
     welcomeText: { 
-        fontSize: 32, 
+        fontSize: 34, 
         fontWeight: '900', 
-        color: COLORS.primary.navy, 
-        marginTop: 4 
+        color: '#001F3F', 
+        marginTop: 4,
+        letterSpacing: -1
     },
     pulseCard: {
-        backgroundColor: COLORS.primary.navy,
-        borderRadius: 28,
+        backgroundColor: '#000000',
+        borderRadius: 32,
         padding: 24,
-        marginBottom: 25,
-        shadowColor: COLORS.primary.navy,
+        marginBottom: 20,
+        shadowColor: '#001F3F',
         shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.2,
+        shadowOpacity: 0.15,
         shadowRadius: 20,
-        elevation: 8,
+        elevation: 10,
     },
     pulseHeader: { 
         flexDirection: 'row', 
         alignItems: 'center', 
         gap: 8, 
-        marginBottom: 20 
+        marginBottom: 24 
     },
     pulseTitle: { 
-        color: 'rgba(255,255,255,0.6)', 
-        fontSize: 11, 
+        color: 'rgba(255,255,255,0.5)', 
+        fontSize: 10, 
         fontWeight: '900', 
         letterSpacing: 2 
     },
@@ -244,14 +244,15 @@ const styles = StyleSheet.create({
         color: '#FFF' 
     },
     statLabel: { 
-        fontSize: 12, 
-        color: 'rgba(255,255,255,0.5)', 
+        fontSize: 11, 
+        color: 'rgba(255,255,255,0.4)', 
         fontWeight: '700', 
-        marginTop: 4 
+        marginTop: 4,
+        textTransform: 'uppercase'
     },
     statDivider: { 
         width: 1, 
-        height: 30, 
+        height: 35, 
         backgroundColor: 'rgba(255,255,255,0.1)' 
     },
     mainAction: {
@@ -259,28 +260,28 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         backgroundColor: '#FFF',
         padding: 20,
-        borderRadius: 24,
-        borderWidth: 1.5,
+        borderRadius: 28,
+        borderWidth: 1,
         borderColor: '#F1F5F9',
-        marginBottom: 30,
-        gap: 15,
+        marginBottom: 35,
+        gap: 16,
         shadowColor: '#000',
-        shadowOpacity: 0.05,
-        shadowRadius: 10,
+        shadowOpacity: 0.03,
+        shadowRadius: 15,
         elevation: 2
     },
     plusCircle: {
-        width: 52,
-        height: 52,
-        borderRadius: 18,
-        backgroundColor: COLORS.primary.yellow,
+        width: 48,
+        height: 48,
+        borderRadius: 16,
+        backgroundColor: '#D2042D', // Red Interactive Element
         justifyContent: 'center',
         alignItems: 'center'
     },
     mainActionTitle: { 
         fontSize: 18, 
         fontWeight: '900', 
-        color: COLORS.primary.navy 
+        color: '#001F3F' 
     },
     mainActionSub: { 
         fontSize: 13, 
@@ -289,13 +290,13 @@ const styles = StyleSheet.create({
         marginTop: 2 
     },
     sectionTitle: { 
-        fontSize: 12, 
+        fontSize: 11, 
         fontWeight: '900', 
         color: '#94A3B8', 
         textTransform: 'uppercase', 
-        letterSpacing: 1.5,
-        marginBottom: 15,
-        marginLeft: 5
+        letterSpacing: 2,
+        marginBottom: 16,
+        marginLeft: 4
     },
     menuGrid: { 
         gap: 12 
@@ -304,18 +305,18 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         backgroundColor: '#FFFFFF',
-        padding: 16,
-        borderRadius: 22,
+        padding: 18,
+        borderRadius: 24,
         borderWidth: 1,
         borderColor: '#F1F5F9',
     },
     iconContainer: {
-        width: 46,
-        height: 46,
+        width: 44,
+        height: 44,
         borderRadius: 12,
         justifyContent: 'center',
         alignItems: 'center',
-        marginRight: 15
+        marginRight: 16
     },
     cardText: { 
         flex: 1 
@@ -323,7 +324,7 @@ const styles = StyleSheet.create({
     cardTitle: { 
         fontSize: 16, 
         fontWeight: '800', 
-        color: COLORS.primary.navy 
+        color: '#000000' 
     },
     cardSubtitle: { 
         fontSize: 12, 
@@ -337,7 +338,7 @@ const styles = StyleSheet.create({
         gap: 8 
     },
     cardValue: { 
-        fontSize: 12, 
+        fontSize: 11, 
         fontWeight: '900', 
         textTransform: 'uppercase' 
     },
@@ -349,10 +350,10 @@ const styles = StyleSheet.create({
         gap: 8 
     },
     footerText: { 
-        fontSize: 11, 
+        fontSize: 10, 
         color: '#CBD5E1', 
-        fontWeight: '700', 
+        fontWeight: '800', 
         textTransform: 'uppercase', 
-        letterSpacing: 0.5 
+        letterSpacing: 1 
     }
 });

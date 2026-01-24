@@ -1,24 +1,21 @@
 import { useRouter } from 'expo-router';
-import { Heart, Search, Smartphone, Sparkles, Trash2 } from 'lucide-react-native';
+import { Globe, Heart, Library, Search, Smartphone, Trash2 } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    FlatList,
-    Image,
-    Platform,
-    SafeAreaView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Image,
+  SafeAreaView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View
 } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { COLORS } from '@/constants/Colors';
-
-// UPDATED IMPORT PATH: Up two levels to root, then into lib
+import { supabase } from '@/lib/supabase'; // Import Supabase
 import { getOfflineArt, removeArtOffline } from '../../lib/sqlite';
 
 export default function FavoritesScreen() {
@@ -26,18 +23,47 @@ export default function FavoritesScreen() {
   const [favorites, setFavorites] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Load local data when the screen is viewed
   useEffect(() => {
-    loadLocalData();
+    loadAllData();
   }, []);
 
-  const loadLocalData = () => {
+  const loadAllData = async () => {
     setLoading(true);
     try {
-      const data = getOfflineArt();
-      setFavorites(data || []);
+      // 1. Get Offline Data (SQLite)
+      const offlineData = getOfflineArt() || [];
+      
+      // 2. Get Online Data (Supabase)
+      const { data: { user } } = await supabase.auth.getUser();
+      let onlineData: any[] = [];
+      
+      if (user) {
+        const { data, error } = await supabase
+          .from('favorites')
+          .select(`
+            id,
+            artwork_id,
+            artworks (*)
+          `)
+          .eq('user_id', user.id);
+        
+        if (data) {
+          // Flatten the response to match your card structure
+          onlineData = data.map(fav => ({
+            ...fav.artworks,
+            isOnline: true,
+            favId: fav.id
+          }));
+        }
+      }
+
+      // 3. Merge them (using a Map to prevent duplicates)
+      const combined = [...offlineData, ...onlineData];
+      const uniqueData = Array.from(new Map(combined.map(item => [item.id, item])).values());
+      
+      setFavorites(uniqueData);
     } catch (error) {
-      console.error("SQLite Load Error:", error);
+      console.error("Data Load Error:", error);
     } finally {
       setLoading(false);
     }
@@ -45,16 +71,24 @@ export default function FavoritesScreen() {
 
   const handleDelete = (id: string, title: string) => {
     Alert.alert(
-      "Remove Offline Copy",
-      `This will delete the local images, audio, and sign language video for "${title}".`,
+      "Remove Artwork",
+      `Remove "${title}" from your collection?`,
       [
         { text: "Cancel", style: "cancel" },
         { 
           text: "Remove", 
           style: "destructive", 
-          onPress: () => {
+          onPress: async () => {
+            // Remove from Offline
             removeArtOffline(id);
-            loadLocalData(); 
+            
+            // Remove from Online (Supabase)
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+              await supabase.from('favorites').delete().eq('artwork_id', id).eq('user_id', user.id);
+            }
+            
+            loadAllData(); 
           } 
         }
       ]
@@ -67,18 +101,24 @@ export default function FavoritesScreen() {
       onPress={() => router.push(`/artwork/${item.id}`)} 
       activeOpacity={0.7}
     >
-      <Image source={{ uri: item.image_url }} style={styles.artImage} />
+      <Image source={{ uri: item.image_urls?.[0] || item.image_url }} style={styles.artImage} />
       
       <View style={styles.artInfo}>
         <Text style={styles.artTitle} numberOfLines={1}>{item.title}</Text>
         <Text style={styles.artArtist}>{item.artist}</Text>
         
         <View style={styles.statusRow}>
-          <View style={styles.offlineBadge}>
-            <Smartphone size={10} color="#166534" />
-            <Text style={styles.offlineText}>Offline Ready</Text>
-          </View>
-          <Text style={styles.categoryText}>{item.category}</Text>
+          {item.isOnline ? (
+            <View style={[styles.badge, styles.onlineBadge]}>
+              <Globe size={10} color="#64748B" />
+              <Text style={styles.onlineText}>Cloud Saved</Text>
+            </View>
+          ) : (
+            <View style={[styles.badge, styles.offlineBadge]}>
+              <Smartphone size={10} color="#D2042D" />
+              <Text style={styles.offlineText}>Offline Ready</Text>
+            </View>
+          )}
         </View>
       </View>
 
@@ -86,113 +126,117 @@ export default function FavoritesScreen() {
         onPress={() => handleDelete(item.id, item.title)}
         style={styles.deleteBtn}
       >
-        <Trash2 size={18} color="#FF4444" />
+        <Trash2 size={18} color="#D2042D" />
       </TouchableOpacity>
     </TouchableOpacity>
   );
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <View style={styles.mainContainer}>
       <StatusBar barStyle="dark-content" />
       
-      <View style={styles.header}>
-        <View style={styles.headerTop}>
-          <View style={styles.brandIcon}>
-            <Sparkles color={COLORS.primary.yellow} size={16} fill={COLORS.primary.yellow} />
-          </View>
-          
-          {/* Brand Container added here to fix clipping */}
-          <View style={styles.brandContainer}>
-            <ThemedText style={styles.headerTitle}>My Collection</ThemedText>
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.topHeader}>
+          <View style={styles.brandWrapper}>
+            <View style={styles.brandLogoContainer}>
+               <Library color="#001F3F" size={20} strokeWidth={2.5} />
+            </View>
+            <View>
+              <View style={styles.clippingFixContainer}>
+                <ThemedText style={styles.headerTitle}>My Collection</ThemedText>
+              </View>
+              <ThemedText style={styles.brandTag}>SAVED MASTERPIECES</ThemedText>
+            </View>
           </View>
         </View>
-        <Text style={styles.headerSub}>Offline masterpieces for accessible viewing.</Text>
-      </View>
+      </SafeAreaView>
 
-      {loading ? (
-        <View style={styles.centered}>
-          <ActivityIndicator color={COLORS.primary.navy} />
-        </View>
-      ) : favorites.length > 0 ? (
-        <FlatList
-          data={favorites}
-          keyExtractor={(item) => item.id.toString()}
-          renderItem={renderItem}
-          contentContainerStyle={styles.list}
-          showsVerticalScrollIndicator={false}
-        />
-      ) : (
-        <View style={styles.emptyContainer}>
-          <View style={styles.emptyIconCircle}>
-            <Heart size={40} color="#E5E7EB" />
+      <View style={styles.content}>
+        {loading ? (
+          <View style={styles.centered}>
+            <ActivityIndicator color="#D2042D" />
           </View>
-          <Text style={styles.emptyTitle}>Your gallery is empty</Text>
-          <Text style={styles.emptySub}>
-            Save artworks to access audio guides and sign language videos even without internet.
-          </Text>
-          <TouchableOpacity 
-            style={styles.exploreBtn} 
-            onPress={() => router.push('/')}
-          >
-            <Search color={COLORS.primary.yellow} size={20} />
-            <Text style={styles.exploreBtnText}>Explore Gallery</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-    </SafeAreaView>
+        ) : favorites.length > 0 ? (
+          <FlatList
+            data={favorites}
+            keyExtractor={(item) => item.id.toString()}
+            renderItem={renderItem}
+            contentContainerStyle={styles.list}
+            showsVerticalScrollIndicator={false}
+            ListHeaderComponent={<Text style={styles.headerSub}>You have {favorites.length} items in your collection.</Text>}
+          />
+        ) : (
+          <View style={styles.emptyContainer}>
+            <View style={styles.emptyIconCircle}>
+              <Heart size={40} color="#F1F5F9" fill="#F1F5F9" />
+            </View>
+            <Text style={styles.emptyTitle}>Your gallery is empty</Text>
+            <Text style={styles.emptySub}>
+              Save artworks to access guides even without internet or to keep them for later.
+            </Text>
+            
+            <TouchableOpacity 
+              style={styles.exploreBtn} 
+              onPress={() => router.push('/')}
+            >
+              <Search color="#FFFFFF" size={20} />
+              <Text style={styles.exploreBtnText}>Explore Gallery</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { 
-    flex: 1, 
-    backgroundColor: '#FFFFFF',
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 
+  mainContainer: { flex: 1, backgroundColor: '#FAFAFB' },
+  safeArea: { backgroundColor: '#FFF' },
+  topHeader: {
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
   },
-  header: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 15 },
-  headerTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  brandIcon: { backgroundColor: COLORS.primary.navy, padding: 6, borderRadius: 8 },
+  brandWrapper: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  brandLogoContainer: { 
+    width: 42, height: 42, borderRadius: 14, 
+    backgroundColor: '#F8FAFC', justifyContent: 'center', alignItems: 'center', 
+    borderWidth: 1, borderColor: '#F1F5F9' 
+  },
+  clippingFixContainer: { paddingTop: 6, overflow: 'visible' },
+  headerTitle: { fontSize: 24, fontWeight: '900', color: '#001F3F', letterSpacing: -0.5, lineHeight: 30 },
+  brandTag: { fontSize: 8, fontWeight: '800', color: '#AAA', letterSpacing: 1.5, marginTop: -2 },
   
-  // NEW STYLES FOR CLIPPING FIX
-  brandContainer: {
-    paddingTop: 8,
-    paddingBottom: 4,
-    overflow: 'visible',
-  },
-  headerTitle: { 
-    fontSize: 26, 
-    fontWeight: '900', 
-    color: COLORS.primary.navy, 
-    letterSpacing: -0.5,
-    lineHeight: 32,
-    includeFontPadding: false,
-    textAlignVertical: 'center',
-  },
-
-  headerSub: { fontSize: 14, color: '#71717A', marginTop: 2, fontWeight: '500' },
+  content: { flex: 1, paddingHorizontal: 20 },
+  headerSub: { fontSize: 15, color: '#64748B', marginTop: 20, marginBottom: 20, fontWeight: '500' },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  list: { paddingHorizontal: 20, paddingBottom: 100 },
+  list: { paddingBottom: 100 },
+  
   artCard: {
-    flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 22,
-    marginBottom: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#F1F1F4',
-    shadowColor: "#000", shadowOpacity: 0.03, shadowRadius: 10, elevation: 2,
+    flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 24,
+    marginBottom: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#F1F5F9'
   },
-  artImage: { width: 75, height: 75, borderRadius: 16, backgroundColor: '#F3F4F6' },
-  artInfo: { flex: 1, marginLeft: 15 },
-  artTitle: { fontSize: 17, fontWeight: '800', color: '#18181B' },
-  artArtist: { fontSize: 14, color: '#71717A', marginTop: 2, fontWeight: '500' },
-  statusRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 10 },
-  offlineBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F0FDF4',
-    paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, borderWidth: 0.5, borderColor: '#BBF7D0'
-  },
-  offlineText: { fontSize: 9, color: '#166534', fontWeight: '700', textTransform: 'uppercase' },
-  categoryText: { fontSize: 10, color: '#A1A1AA', fontWeight: '700', textTransform: 'uppercase' },
-  deleteBtn: { padding: 10, backgroundColor: '#FFF1F2', borderRadius: 12 },
-  emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40 },
-  emptyIconCircle: { width: 100, height: 100, borderRadius: 50, backgroundColor: '#F9FAFB', justifyContent: 'center', alignItems: 'center', marginBottom: 20 },
-  emptyTitle: { fontSize: 22, fontWeight: '900', color: COLORS.primary.navy },
-  emptySub: { textAlign: 'center', color: '#71717A', marginTop: 10, lineHeight: 22, marginBottom: 32 },
-  exploreBtn: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 28, height: 56, borderRadius: 18, backgroundColor: COLORS.primary.navy },
+  artImage: { width: 70, height: 70, borderRadius: 16, backgroundColor: '#F8FAFC' },
+  artInfo: { flex: 1, marginLeft: 16 },
+  artTitle: { fontSize: 16, fontWeight: '800', color: '#1A1A1A' },
+  artArtist: { fontSize: 14, color: '#64748B', marginTop: 2, fontWeight: '500' },
+  
+  statusRow: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
+  offlineBadge: { backgroundColor: '#FFF1F1' },
+  onlineBadge: { backgroundColor: '#F1F5F9' },
+  offlineText: { fontSize: 10, color: '#D2042D', fontWeight: '800', textTransform: 'uppercase' },
+  onlineText: { fontSize: 10, color: '#64748B', fontWeight: '800', textTransform: 'uppercase' },
+  
+  deleteBtn: { padding: 12, backgroundColor: '#FFF1F1', borderRadius: 16 },
+
+  emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingBottom: 60 },
+  emptyIconCircle: { width: 90, height: 90, borderRadius: 45, backgroundColor: '#FFF', justifyContent: 'center', alignItems: 'center', marginBottom: 20 },
+  emptyTitle: { fontSize: 22, fontWeight: '900', color: '#001F3F' },
+  emptySub: { textAlign: 'center', color: '#64748B', marginTop: 10, lineHeight: 22, marginBottom: 32, fontWeight: '500' },
+  exploreBtn: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 30, height: 56, borderRadius: 20, backgroundColor: '#D2042D' },
   exploreBtnText: { color: 'white', fontSize: 16, fontWeight: '800' }
 });
