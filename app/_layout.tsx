@@ -5,6 +5,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 export default function RootLayout() {
   const [session, setSession] = useState<Session | null>(null);
@@ -32,36 +33,37 @@ export default function RootLayout() {
   useEffect(() => {
     if (!initialized) return;
 
-    const inTabsGroup = segments[0] === '(tabs)';
     const isAuthPage = segments[0] === 'login' || segments[0] === 'register';
 
     // AUTH REDIRECT LOGIC
     if (!session && !isAuthPage) {
-      // If not logged in and not on login/reg, force login
       router.replace('/login');
     } else if (session && isAuthPage) {
-      // If logged in and on login/reg, send to home
+      // Logic: Send user to user-side or admin-side based on session
+      // For now, keeping your default:
       router.replace('/(tabs)');
     }
   }, [session, initialized, segments]);
 
   if (!initialized) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFF' }}>
-        <ActivityIndicator size="large" color={COLORS.primary.navy} />
-      </View>
+      <SafeAreaProvider>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFF' }}>
+          <ActivityIndicator size="large" color={COLORS.primary.navy} />
+        </View>
+      </SafeAreaProvider>
     );
   }
 
   return (
-    <>
+    // SafeAreaProvider stays here. It's the "engine" that fixes the nav overlap 
+    // in your other Tab files.
+    <SafeAreaProvider>
       <Stack screenOptions={{ headerShown: false }}>
-        {/* These names MUST match your file names exactly */}
         <Stack.Screen name="login" />
         <Stack.Screen name="register" />
         <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
         
-        {/* Dynamic route for artwork */}
         <Stack.Screen 
           name="artwork/[id]" 
           options={{ 
@@ -70,10 +72,9 @@ export default function RootLayout() {
           }} 
         />
 
-        {/* This clears the 'admin' extraneous warning */}
         <Stack.Screen name="admin" />
       </Stack>
       <StatusBar style="dark" />
-    </>
+    </SafeAreaProvider>
   );
 }

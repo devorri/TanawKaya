@@ -2,18 +2,25 @@ import { COLORS } from '@/constants/Colors';
 import { Tabs } from 'expo-router';
 import { LayoutDashboard, PlusSquare, QrCode, UserCircle } from 'lucide-react-native';
 import React from 'react';
+import { Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function AdminTabLayout() {
+  const insets = useSafeAreaInsets();
+
   return (
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: COLORS.primary.navy,
         tabBarInactiveTintColor: '#94A3B8',
         tabBarStyle: {
-          height: 70,
-          paddingBottom: 12,
+          // Add system inset to the base height
+          height: Platform.OS === 'ios' ? 88 : 70 + insets.bottom,
+          // Add system inset to padding to push icons up
+          paddingBottom: Platform.OS === 'ios' ? 28 : 12 + insets.bottom,
           paddingTop: 8,
           borderTopWidth: 0,
+          backgroundColor: '#FFF',
           elevation: 10,
           shadowColor: '#000',
           shadowOpacity: 0.1,

@@ -1,8 +1,11 @@
 import { Tabs } from 'expo-router';
 import { Heart, Home, Layers, User } from 'lucide-react-native';
 import { Image, Platform, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function TabLayout() {
+  const insets = useSafeAreaInsets();
+
   return (
     <Tabs
       screenOptions={{
@@ -19,9 +22,11 @@ export default function TabLayout() {
         tabBarStyle: {
           backgroundColor: '#FFFFFF',
           borderTopWidth: 0,
-          height: Platform.OS === 'ios' ? 88 : 68,
+          // Dynamically calculate height based on system navigation bar
+          height: Platform.OS === 'ios' ? 88 : 70 + insets.bottom,
           paddingTop: 8,
-          paddingBottom: Platform.OS === 'ios' ? 20 : 8,
+          // Add system padding to the bottom to push content up
+          paddingBottom: Platform.OS === 'ios' ? 24 : 12 + insets.bottom,
           elevation: 0,
           shadowColor: '#000',
           shadowOpacity: 0.06,
@@ -84,7 +89,8 @@ export default function TabLayout() {
             </View>
           ),
           tabBarIconStyle: {
-            marginTop: -28,
+            // Adjust this if the logo feels too high or low on different devices
+            marginTop: Platform.OS === 'ios' ? -28 : -32,
           },
         }}
       />
@@ -137,17 +143,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#FEF2F2',
   },
   centerButton: {
-    width: 68,
-    height: 68,
-    borderRadius: 22,
+    width: 64,
+    height: 64,
+    borderRadius: 20,
     backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
-    elevation: 12,
+    elevation: 8,
     shadowColor: '#D2042D',
     shadowOpacity: 0.15,
-    shadowOffset: { width: 0, height: 6 },
-    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 10,
     borderWidth: 1,
     borderColor: '#F5F5F5',
   },
@@ -160,7 +166,7 @@ const styles = StyleSheet.create({
     height: '100%',
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 50,
+    borderRadius: 20,
     overflow: 'hidden',
   },
   centerLogo: {
